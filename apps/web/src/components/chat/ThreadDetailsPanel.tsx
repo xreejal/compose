@@ -11,11 +11,11 @@ import { scopeProjectRef } from "@compose/client-runtime/environment";
 import { isScratchProject } from "@compose/client-runtime/state/projects";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
-import { useComposeProjectFileState } from "../../hooks/useComposeProjectFileScripts";
 import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbar } from "../BranchToolbar";
 import GitActionsControl from "../GitActionsControl";
-import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
+import type ProjectScriptsControl from "../ProjectScriptsControl";
+import type { ProjectScriptActionResult } from "../ProjectScriptsControl";
 import { T, useGT } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
@@ -119,10 +119,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const composeFile = useComposeProjectFileState(
-    props.environmentId,
-    props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
-  );
   const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
   const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
   const scratchWorkspaceRoot = useAtomValue(scratchWorkspaceRootAtomFamily(props.environmentId));
@@ -204,7 +200,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
     >
       {(density) => {
         const show = {
-          scripts: visible.scripts && props.activeProjectScripts !== undefined,
           branch: offersGit && folderIsRepo && visible.branch,
           // Without a branch selector, linked pull requests and issues still need somewhere to show.
           pullRequests: !(offersGit && folderIsRepo) && visible.branch,
@@ -222,21 +217,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           environment: null,
           workspace: null,
           openIn: null,
-          scripts:
-            show.scripts && props.activeProjectScripts ? (
-              <ProjectScriptsControl
-                environmentId={props.environmentId}
-                displayMode="panel"
-                scripts={props.activeProjectScripts}
-                fileScripts={composeFile.scripts}
-                onActionsMenuOpen={composeFile.refresh}
-                preferredScriptId={props.preferredScriptId}
-                onRunScript={props.onRunProjectScript}
-                onAddScript={props.onAddProjectScript}
-                onUpdateScript={props.onUpdateProjectScript}
-                onDeleteScript={props.onDeleteProjectScript}
-              />
-            ) : null,
+          scripts: null,
           branch:
             show.branch || show.pullRequests ? (
               <>

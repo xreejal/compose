@@ -12,6 +12,7 @@ import { msg, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
   ChevronLeftIcon,
+  Clock3Icon,
   Minimize2Icon,
   PlayIcon,
   CornerUpRightIcon,
@@ -51,6 +52,7 @@ interface ComposerPrimaryActionsProps {
   canInterrupt: boolean;
   runId?: string | null;
   followUpBehavior?: "queue" | "steer";
+  onToggleFollowUpBehavior?: ((next: "queue" | "steer") => void) | undefined;
   canSteer?: boolean;
   alternateShortcutLabel?: string | null;
   stopShortcutLabel?: string | null;
@@ -276,7 +278,8 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   isRunning,
   canInterrupt,
   runId = null,
-  followUpBehavior = "steer",
+  followUpBehavior = "queue",
+  onToggleFollowUpBehavior,
   canSteer = true,
   alternateShortcutLabel = null,
   stopShortcutLabel = null,
@@ -463,11 +466,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const dispatchTooltip =
     alternateAction === "queue"
       ? alternateShortcutLabel
-        ? gt`Click to steer, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to queue`
-        : gt`Click to steer, ${{ modifier }}-click to queue`
+        ? gt`Steer now: interrupts current turn (${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to queue)`
+        : gt`Steer now: interrupts current turn (${{ modifier }}-click to queue)`
       : alternateShortcutLabel
-        ? gt`Click to queue, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to steer`
-        : gt`Click to queue, ${{ modifier }}-click to steer`;
+        ? gt`Queue: sends after current turn finishes (${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to steer)`
+        : gt`Queue: sends after current turn finishes (${{ modifier }}-click to steer)`;
   const submitTooltip =
     submitStatus ??
     (compactsBeforeSend
@@ -475,6 +478,48 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       : isRunning && !isEditingQueuedMessage && canSteer
         ? dispatchTooltip
         : submitLabel);
+
+  const followUpToggle =
+    isRunning &&
+    !isEditingQueuedMessage &&
+    canSteer &&
+    hasSendableContent &&
+    onToggleFollowUpBehavior ? (
+      <Tooltip key="follow-up-mode">
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              {...pointerFocusProps}
+              onClick={() => onToggleFollowUpBehavior(isQueuing ? "steer" : "queue")}
+              aria-label={
+                isQueuing
+                  ? gt`Queued to send after turn finishes. Click to switch to Steer.`
+                  : gt`Steers current turn immediately. Click to switch to Queue.`
+              }
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/70 bg-foreground/[0.04] px-2.5 text-2xs font-medium text-muted-foreground transition-colors hover:border-border hover:bg-foreground/[0.08] hover:text-foreground"
+            />
+          }
+        >
+          {isQueuing ? (
+            <>
+              <Clock3Icon className="size-3" aria-hidden="true" />
+              <span>{gt`Queue`}</span>
+            </>
+          ) : (
+            <>
+              <CornerUpRightIcon className="size-3" aria-hidden="true" />
+              <span>{gt`Steer`}</span>
+            </>
+          )}
+        </TooltipTrigger>
+        <TooltipPopup>
+          {isQueuing
+            ? gt`Waits until the current turn finishes. Click to switch to Steer.`
+            : gt`Interrupts the current turn now. Click to switch to Queue.`}
+        </TooltipPopup>
+      </Tooltip>
+    ) : null;
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
   const sendButton = (
@@ -543,6 +588,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     return withStopButton(
       <>
         {children}
+        {followUpToggle}
         {submit}
       </>,
     );
@@ -584,6 +630,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <span className="text-muted-foreground">{compactTokens}</span>
       </SharedTooltipTrigger>
       {children}
+      {followUpToggle}
       {submit}
     </div>,
   );

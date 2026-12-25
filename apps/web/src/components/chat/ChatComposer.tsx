@@ -1,4 +1,5 @@
 import { copySnapshot } from "./copySnapshot";
+import { updateClientSettings } from "../../hooks/useSettings";
 import { composerRequiresModifier } from "@compose/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@compose/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
@@ -5338,6 +5339,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     canInterrupt={canInterrupt}
                     runId={activeThread?.runtime?.activeRunId ?? null}
                     followUpBehavior={followUpBehavior}
+                    onToggleFollowUpBehavior={
+                      pendingApprovals.some((approval) => !heldRequestIds.has(approval.requestId))
+                        ? undefined
+                        : (next) => {
+                            void updateClientSettings({ followUpBehavior: next });
+                          }
+                    }
                     canSteer={canSteer}
                     alternateShortcutLabel={alternateSendShortcutLabel}
                     stopShortcutLabel={stopShortcutLabel}
