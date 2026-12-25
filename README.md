@@ -6,6 +6,8 @@
 
 <p align="center">A quiet, notebook-inspired macOS desktop workspace for coding agents, built with Tauri and Rust.</p>
 
+https://github.com/user-attachments/assets/9d1b01cd-4929-4329-a946-c28241a508aa
+
 ## Highlights
 
 - **Writing-desk aesthetic** — warm near-black canvas, faint paper grain, soft serif typography, handwritten timestamps, and calm monochrome controls.
