@@ -106,7 +106,7 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
+  it("keeps Tools, Scheduled tasks, and Diffs visible in nav and search regardless of gateway state", () => {
     for (const enabled of [false, true]) {
       const navPaths = settingsNavGroups(enabled).flatMap((group) => group.paths);
       const searchPaths = searchSettings(
@@ -121,9 +121,31 @@ describe("searchSettings", () => {
           hasMcpGatewayEnvironment: enabled,
         }),
       ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
+      expect(navPaths.includes("/settings/tools")).toBe(true);
+      expect(navPaths.includes("/settings/scheduled-tasks")).toBe(true);
+      expect(navPaths.includes("/settings/diffs")).toBe(true);
+      expect(searchPaths.includes("/settings/tools")).toBe(true);
     }
+    expect(
+      settingsNavGroups(false, false)
+        .flatMap((group) => group.paths)
+        .includes("/settings/snap-shot"),
+    ).toBe(false);
+    expect(
+      settingsNavGroups(false, true)
+        .flatMap((group) => group.paths)
+        .includes("/settings/snap-shot"),
+    ).toBe(true);
+    expect(
+      settingsNavGroups(false, false)
+        .flatMap((group) => group.paths)
+        .includes("/settings/archived"),
+    ).toBe(false);
+    expect(
+      settingsNavGroups(false, true)
+        .flatMap((group) => group.paths)
+        .includes("/settings/archived"),
+    ).toBe(true);
   });
 
   it("finds settings by the section heading they sit under", () => {
@@ -147,11 +169,14 @@ describe("searchSettings", () => {
     expect(searchSettings("updates", ITEMS)[0]?.id).toBe("automatic-updates");
   });
 
-  it("keeps hidden pages out of search while preserving their deep links", () => {
+  it("keeps hidden pages out of search while surfacing Advanced settings", () => {
     expect(searchSettings("remote pairing")).toEqual([]);
     expect(getSettingsSearchTargetScope("network-access")).not.toBeNull();
     expect(searchSettings("environment identification")).toEqual([]);
-    expect(searchSettings("labs").some((item) => item.to === "/settings/labs")).toBe(false);
+    expect(mSource(SETTINGS_SECTION_LABELS["/settings/labs"])).toBe("Advanced settings");
+    expect(searchSettings("advanced settings").some((item) => item.to === "/settings/labs")).toBe(
+      true,
+    );
   });
 
   it("hides settings whose controls are unavailable", () => {

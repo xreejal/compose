@@ -4,9 +4,7 @@ import {
   managedCapabilityDenial,
 } from "@compose/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { FlaskConicalIcon } from "lucide-react";
-import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   AgentFeedbackMode,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
@@ -44,81 +42,45 @@ import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeConte
 import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 
-/** Features still settling in. */
+/** Advanced settings and optional secondary workspace surfaces. */
 export function LabsSettingsPanel() {
   const hydrationStatus = useClientSettingsHydrationStatus();
-  const accepted = useClientSettings((settings) => settings.labsWarningAccepted);
-  // The settings behind the warning consume a link's #setting target, so the latest one is
-  // kept and replayed on accept.
-  const hash = useLocation({ select: (location) => location.hash });
-  const [targetHash, setTargetHash] = useState(hash);
-  if (hash !== "" && hash !== targetHash) setTargetHash(hash);
   if (hydrationStatus === "pending") return null;
-  if (accepted) return <LabsSettings />;
-  return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <div inert aria-hidden className="flex min-h-0 flex-1 flex-col opacity-40 blur-xs">
-        <LabsSettings />
-      </div>
-      <LabsWarning targetHash={targetHash} />
-    </div>
-  );
+  return <AdvancedSettings />;
 }
 
-/** Shown once per device so nobody turns on a Labs feature without knowing it is unfinished. */
-function LabsWarning({ targetHash }: { readonly targetHash: string }) {
-  const navigate = useNavigate();
+function AdvancedSettings() {
   const gt = useGT();
-  const accept = async () => {
+  const advancedEnabled = useClientSettings((settings) => settings.advancedSettingsEnabled);
+  const toggleAdvanced = async (checked: boolean) => {
     try {
-      await persistClientSettingsUpdate((current) => ({ ...current, labsWarningAccepted: true }));
+      await persistClientSettingsUpdate((current) => ({
+        ...current,
+        advancedSettingsEnabled: checked,
+      }));
     } catch {
       toastManager.add({ type: "error", title: gt`Couldn't save. Try again.` });
-      return;
     }
-    if (targetHash !== "") void navigate({ to: ".", hash: targetHash, replace: true });
   };
   return (
-    <div className="absolute inset-0 flex items-center-safe justify-center overflow-y-auto scrollbar-gutter-both bg-background/40 px-4 py-10">
-      <section
-        role="dialog"
-        aria-labelledby="labs-warning-title"
-        aria-describedby="labs-warning-description"
-        className="dialog-glass w-full max-w-md rounded-2xl border p-6"
-      >
-        <FlaskConicalIcon className="size-6 text-muted-foreground" aria-hidden />
-        <h2 id="labs-warning-title" className="mt-4 text-lg leading-tight font-semibold">
-          <T>Labs features are not stable</T>
-        </h2>
-        <div id="labs-warning-description" className="mt-2 space-y-2 text-sm text-muted-foreground">
-          <p>
-            <T>
-              Everything in Labs is still being built. Features here can change, break, or go away
-              in any update, and some act on your threads and machines.
-            </T>
-          </p>
-          <p>
-            <T>Turn on only what you want to try. You can turn any of them off here later.</T>
-          </p>
-        </div>
-        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={() => void navigate({ to: "/settings/general" })}>
-            <T>Go back</T>
-          </Button>
-          <Button autoFocus onClick={() => void accept()}>
-            <T>I understand</T>
-          </Button>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function LabsSettings() {
-  const gt = useGT();
-  return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt`Beta`}>
+      <SettingsSection id="advanced-settings" title={gt`Advanced settings`}>
+        <SettingsRow
+          id="show-advanced-settings"
+          title={gt`Show advanced navigation`}
+          devicePreference
+          description={gt`Show secondary workspace links and tabs like Issues, SnapShots, and Archive. Pull requests, Diffs, MCP Tools, and Scheduled tasks are always available.`}
+          control={
+            <Switch
+              checked={advancedEnabled}
+              onCheckedChange={(checked) => void toggleAdvanced(Boolean(checked))}
+              aria-label={gt`Show advanced navigation`}
+            />
+          }
+        />
+        <McpGatewayRow />
+      </SettingsSection>
+      <SettingsSection id="beta" title={gt`More options`}>
         <BoringSidebarRow />
         <ThreadGroupsRow />
         <ThreadGroupTintRow />
@@ -129,7 +91,6 @@ function LabsSettings() {
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
-        <McpGatewayRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
       </SettingsSection>

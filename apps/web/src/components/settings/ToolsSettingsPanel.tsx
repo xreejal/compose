@@ -601,7 +601,7 @@ function McpGatewayOffRow({
         ) : impact === "use" ? (
           <T>The MCP gateway is off, so agents don't use these sign-ins.</T>
         ) : (
-          <T>The MCP gateway is off. Turn it on in Labs to use sign-ins here.</T>
+          <T>The MCP gateway is off. Turn it on in Advanced settings to use sign-ins here.</T>
         )}
       </p>
       <Button
@@ -611,7 +611,7 @@ function McpGatewayOffRow({
           <Link to="/settings/labs" search={{ machine: environmentId }} hash="mcp-gateway-beta" />
         }
       >
-        <T>Open Labs</T>
+        <T>Open Advanced settings</T>
       </Button>
     </div>
   );

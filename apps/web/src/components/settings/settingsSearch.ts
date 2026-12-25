@@ -120,7 +120,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
-  "/settings/labs": msg("Labs"),
+  "/settings/labs": msg("Advanced settings"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
@@ -169,19 +169,27 @@ export function settingsParentPage(pathname: string): SettingsPage | undefined {
   return ALL_SETTINGS_NAV_GROUPS.find(({ paths }) => paths.some((to) => to === pathname))?.page;
 }
 
-const GROUPS_WITHOUT_TOOLS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-  ...group,
-  paths: group.paths.filter((path) => path !== "/settings/tools"),
-}));
+const ADVANCED_ONLY_NAV_PATHS: ReadonlySet<SettingsPath> = new Set([
+  "/settings/snap-shot",
+  "/settings/archived",
+]);
 
-export function settingsNavGroups(hasMcpGatewayEnvironment: boolean) {
-  return hasMcpGatewayEnvironment ? ALL_SETTINGS_NAV_GROUPS : GROUPS_WITHOUT_TOOLS;
+export function settingsNavGroups(
+  _hasMcpGatewayEnvironment: boolean,
+  advancedSettingsEnabled = false,
+) {
+  if (advancedSettingsEnabled) return ALL_SETTINGS_NAV_GROUPS;
+  return ALL_SETTINGS_NAV_GROUPS.map((group) => ({
+    ...group,
+    paths: group.paths.filter((path) => !ADVANCED_ONLY_NAV_PATHS.has(path)),
+  }));
 }
 
-// Keep deep links resolvable, but only advertise pages reachable from the settings UI.
+// Keep deep links resolvable, and always surface core + requested pages (PR diffs, Tools/MCP, Workflows, Scheduled tasks).
 const SEARCHABLE_PATHS: ReadonlySet<SettingsPath> = new Set([
   ...SETTINGS_PAGES,
   ...ALL_SETTINGS_NAV_GROUPS.flatMap((group) => group.paths),
+  "/settings/labs",
   "/settings/about",
 ]);
 
@@ -1831,8 +1839,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }
 

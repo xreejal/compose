@@ -1,10 +1,11 @@
 import { useQuietThreadShells } from "../../state/entities";
 import { recoverTeams, teamSessions } from "./teamSessions";
-import { createContext } from "react";
+import { createContext, useEffect, useSyncExternalStore } from "react";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { scopedThreadKey } from "@compose/client-runtime/environment";
 import type { ScopedThreadRef } from "@compose/contracts";
+import { resolvePrimaryEnvironmentHttpUrl } from "../../environments/primary/target";
 
 export const roles = {
   chief: "Chief of Staff",
@@ -38,20 +39,178 @@ const TeamStateSchema = Schema.Struct({
 export type TeamProject = typeof TeamProjectSchema.Type;
 export type TeamState = typeof TeamStateSchema.Type;
 
+const STORAGE_KEY = "compose:teams:v2";
+const TEAMS_API_PATH = "/api/teams";
+const decodeTeamStateJson = Schema.decodeUnknownOption(Schema.fromJsonString(TeamStateSchema));
+const decodeTeamState = Schema.decodeUnknownOption(TeamStateSchema);
 const empty: TeamState = { projects: [] };
 
+function isTeamStateEmpty(state: TeamState): boolean {
+  return (
+    state.projects.length === 0 &&
+    !state.selectedProjectKey &&
+    (!state.models || Object.keys(state.models).length === 0)
+  );
+}
+
+function readLocalCache(): TeamState {
+  if (typeof window === "undefined") return empty;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return empty;
+    return Option.getOrElse(decodeTeamStateJson(raw), () => empty);
+  } catch {
+    return empty;
+  }
+}
+
+function writeLocalCache(state: TeamState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore quota or storage access errors; server SQLite is the source of truth.
+  }
+}
+
+function teamsApiUrl(): string {
+  try {
+    return resolvePrimaryEnvironmentHttpUrl(TEAMS_API_PATH);
+  } catch {
+    return TEAMS_API_PATH;
+  }
+}
+
+// Module-level store so all mounted Team consumers stay consistent and server writes serialize.
+let storeState: TeamState = readLocalCache();
+let hasHydratedFromServer = false;
+let hydrationInFlight: Promise<void> | null = null;
+let persistChain: Promise<void> = Promise.resolve();
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPersistState: TeamState | null = null;
+let localMutationVersion = 0;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): TeamState {
+  return storeState;
+}
+
+function pushStateToServer(state: TeamState): Promise<void> {
+  persistChain = persistChain
+    .catch(() => undefined)
+    .then(async () => {
+      try {
+        const response = await fetch(teamsApiUrl(), {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(state),
+        });
+        if (!response.ok) return;
+        const data: unknown = await response.json();
+        const decoded = decodeTeamState(data);
+        if (Option.isSome(decoded)) {
+          writeLocalCache(decoded.value);
+        }
+      } catch {
+        // Offline or non-server test environment: keep local cache intact.
+      }
+    });
+  return persistChain;
+}
+
+function schedulePersist(next: TeamState): void {
+  pendingPersistState = next;
+  if (persistTimer !== null) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const snapshot = pendingPersistState;
+    pendingPersistState = null;
+    if (snapshot !== null) void pushStateToServer(snapshot);
+  }, 150);
+}
+
+function ensureHydratedFromServer(): void {
+  if (typeof window === "undefined" || hasHydratedFromServer || hydrationInFlight !== null) return;
+  const versionAtStart = localMutationVersion;
+  hydrationInFlight = (async () => {
+    try {
+      const response = await fetch(teamsApiUrl(), {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        hasHydratedFromServer = true;
+        return;
+      }
+      const data: unknown = await response.json();
+      const decoded = decodeTeamState(data);
+      if (Option.isNone(decoded)) {
+        hasHydratedFromServer = true;
+        return;
+      }
+      const serverState = decoded.value;
+      // Avoid overwriting edits made while the initial GET was in flight.
+      if (localMutationVersion !== versionAtStart) {
+        hasHydratedFromServer = true;
+        return;
+      }
+      if (isTeamStateEmpty(serverState) && !isTeamStateEmpty(storeState)) {
+        // One-time automatic migration from localStorage["compose:teams:v2"] to SQLite.
+        hasHydratedFromServer = true;
+        await pushStateToServer(storeState);
+        return;
+      }
+      storeState = serverState;
+      writeLocalCache(serverState);
+      hasHydratedFromServer = true;
+      emit();
+    } catch {
+      // Offline or test harness without /api/teams: keep local cache active.
+    } finally {
+      hydrationInFlight = null;
+    }
+  })();
+}
+
+function writeTeamState(change: TeamState | ((current: TeamState) => TeamState)): void {
+  const next = typeof change === "function" ? change(storeState) : change;
+  if (Object.is(next, storeState)) return;
+  localMutationVersion += 1;
+  storeState = next;
+  writeLocalCache(next);
+  emit();
+  schedulePersist(next);
+}
+
 /**
- * Single team per device (v2): no multi-company CRUD, no session linking,
- * and strictly isolated persistent memory per project.
+ * Single team per environment backed by SQLite (`/api/teams`) with localStorage
+ * cache and automatic one-time migration from `compose:teams:v2`.
  */
 export function useTeams() {
-  const [state, write] = useLocalStorage("compose:teams:v2", empty, TeamStateSchema);
+  const state = useSyncExternalStore(subscribe, getSnapshot, () => empty);
   const shells = useQuietThreadShells();
   const sessions = teamSessions(state, shells);
-  const save: typeof write = (change) =>
-    write((current) =>
-      typeof change === "function" ? change(recoverTeams(current, sessions)) : change,
-    );
+  // oxlint-disable-next-line compose/no-unreasoned-state-sync -- One-time hydration from server SQLite /api/teams store.
+  useEffect(() => {
+    ensureHydratedFromServer();
+  }, []);
+  const save = (change: TeamState | ((current: TeamState) => TeamState)) =>
+    writeTeamState((current) => {
+      const recovered = recoverTeams(current, teamSessions(current, shells));
+      return typeof change === "function" ? change(recovered) : change;
+    });
   return [recoverTeams(state, sessions), save, sessions] as const;
 }
 

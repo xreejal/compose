@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { SettingsBreadcrumb } from "./SettingsBreadcrumb";
 import { cn } from "../../lib/utils";
+import { useClientSettings } from "../../hooks/useSettings";
 import { settingsNavGroups, SETTINGS_NAV_LABELS } from "./settingsSearch";
 import { useHasMcpGatewayEnvironment } from "./useAvailableSettingsSearchItems";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
@@ -10,7 +11,8 @@ export function SettingsLinks({ pathname }: { pathname: string }) {
   const m = useMessages();
   const gt = useGT();
   const preload = useSettingsSectionPrefetch();
-  const group = settingsNavGroups(useHasMcpGatewayEnvironment()).find(
+  const advancedSettingsEnabled = useClientSettings((settings) => settings.advancedSettingsEnabled);
+  const group = settingsNavGroups(useHasMcpGatewayEnvironment(), advancedSettingsEnabled).find(
     ({ page, paths }) => page === pathname || paths.some((path) => path === pathname),
   );
   if (!group) return <SettingsBreadcrumb pathname={pathname} />;

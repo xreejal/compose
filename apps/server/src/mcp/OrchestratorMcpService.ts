@@ -170,6 +170,8 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import * as TeamsStore from "../teams/TeamsStore.ts";
+import { enforceTeamDelegation, isTeamGroup } from "../teams/teamDelegation.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -1606,6 +1608,8 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Optional so unit tests that omit TeamsStore remain unaffected; live server always provides it.
+  const teamsStoreOption = yield* Effect.serviceOption(TeamsStore.TeamsStore);
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3377,9 +3381,46 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      let enforcedTarget = input.target;
+      if (teamsStoreOption._tag === "Some" && !isRetryOfAcceptedDelegation) {
+        const rootThreadId = parent.thread.lineage.rootThreadId;
+        const rootShell =
+          rootThreadId === parent.thread.id
+            ? parent.thread
+            : yield* threadManagement
+                .getThreadShell(rootThreadId)
+                .pipe(Effect.orElseSucceed(() => null));
+        if (rootShell && isTeamGroup(rootShell.group, rootShell.projectId)) {
+          let callerDepth = 0;
+          let cursor: typeof parent.thread.lineage.parentThreadId =
+            parent.thread.lineage.parentThreadId;
+          const seen = new Set<string>([parent.thread.id]);
+          while (cursor !== null && !seen.has(cursor) && callerDepth < 8) {
+            seen.add(cursor);
+            callerDepth += 1;
+            const ancestor = yield* threadManagement
+              .getThreadShell(cursor)
+              .pipe(Effect.orElseSucceed(() => null));
+            cursor = ancestor?.lineage.parentThreadId ?? null;
+          }
+          const teamState = yield* teamsStoreOption.value.getState;
+          const enforcement = enforceTeamDelegation({
+            callerDepth,
+            callerRoleHint: parent.thread.title,
+            role: input.role,
+            requestedTarget: input.target,
+            teamModels: teamState.models,
+            providers,
+          });
+          if (!enforcement.ok) {
+            return yield* failure(enforcement.code, enforcement.message);
+          }
+          enforcedTarget = enforcement.target;
+        }
+      }
       const target = yield* resolveTargetRechecking({
         parent,
-        target: input.target,
+        target: enforcedTarget,
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,

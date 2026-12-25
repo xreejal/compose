@@ -12,7 +12,7 @@ import { memo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -270,9 +270,10 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const showReviews = usePullRequestsSupported();
   const showIssues = useIssuesSupported();
+  const advancedSettingsEnabled = useClientSettings((settings) => settings.advancedSettingsEnabled);
   const [hiddenEntries] = useHiddenNavigationEntries();
   const reviewsVisible = showReviews && !hiddenEntries.includes("pullRequests");
-  const issuesVisible = showIssues && !hiddenEntries.includes("issues");
+  const issuesVisible = showIssues && advancedSettingsEnabled && !hiddenEntries.includes("issues");
   const closeForNavigation = () => {
     setOpen(false);
     if (isMobile) setOpenMobile(false);

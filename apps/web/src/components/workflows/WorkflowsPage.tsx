@@ -378,8 +378,11 @@ export function WorkflowsPage() {
               description={
                 <T>
                   Turn them on for this server in{" "}
-                  <Link to="/settings/labs" className="underline underline-offset-2">
-                    Settings → Labs
+                  <Link
+                    to="/settings/labs"
+                    className="text-foreground underline underline-offset-2 hover:text-foreground/80"
+                  >
+                    Settings → Advanced settings
                   </Link>
                   .
                 </T>

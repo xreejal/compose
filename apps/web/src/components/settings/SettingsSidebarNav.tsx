@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import {
   CircleAlertIcon,
   ArchiveIcon,
-  FlaskConicalIcon,
+  SlidersHorizontalIcon,
   BotIcon,
   PlugIcon,
   createLucideIcon,
@@ -24,7 +24,6 @@ import {
   ServerIcon,
   Settings2Icon,
   ShieldCheckIcon,
-  SmartphoneIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -98,7 +97,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/access": ShieldCheckIcon,
   "/settings/secrets": KeyRoundIcon,
   "/settings/maintenance": WrenchIcon,
-  "/settings/labs": FlaskConicalIcon,
+  "/settings/labs": SlidersHorizontalIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
 };
@@ -525,13 +524,26 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="max-md:hidden">
-        <div className="border-t border-sidebar-border/45 px-2 pt-2.5 pb-1">
+        <div className="flex items-center justify-between gap-2 border-t border-sidebar-border/45 px-2 pt-2.5 pb-1">
           <Link
             to="/settings/about"
             replace
             className="text-xs text-sidebar-muted-foreground/75 transition-colors hover:text-sidebar-foreground"
           >
             compose
+          </Link>
+          <Link
+            to="/settings/labs"
+            replace
+            aria-current={pathname === "/settings/labs" ? "page" : undefined}
+            className={cn(
+              "text-xs transition-colors hover:text-sidebar-foreground",
+              pathname === "/settings/labs"
+                ? "font-medium text-sidebar-foreground"
+                : "text-sidebar-muted-foreground/75",
+            )}
+          >
+            {m(SETTINGS_NAV_LABELS["/settings/labs"])}
           </Link>
         </div>
       </SidebarFooter>
