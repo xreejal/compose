@@ -3295,6 +3295,7 @@ html.dark:not([data-theme-id]) :is([data-app-sidebar], [data-settings-nav]) {
 }
 
 html.dark:not([data-theme-id]) body {
+  background-color: var(--app-chrome-background);
   color: var(--contrast-foreground);
 }
 html.dark:not([data-theme-id]) :is(button, input, textarea, select, option):not(.font-mono) {

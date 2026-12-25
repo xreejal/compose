@@ -233,6 +233,7 @@ function run(
 }
 
 export interface FakeThread {
+  readonly group?: OrchestrationV2ThreadShell["group"];
   /** Makes this a side chat of that thread. */
   readonly sideChatOf?: ThreadId;
   /** Makes this a subagent the provider started under that thread, which takes no messages. */
@@ -294,6 +295,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
   return {
     id: thread.id,
     projectId: PROJECT_ID,
+    ...(thread.group ? { group: thread.group } : {}),
     title: thread.title,
     providerInstanceId: modelSelection.instanceId,
     modelSelection,
@@ -352,6 +354,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       id: shell.id,
       projectId: shell.projectId,
       title: shell.title,
+      ...(shell.group ? { group: shell.group } : {}),
       providerInstanceId: shell.providerInstanceId,
       modelSelection: shell.modelSelection,
       runtimeMode: shell.runtimeMode,

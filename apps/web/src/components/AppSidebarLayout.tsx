@@ -89,6 +89,10 @@ function macosDesktopBridge() {
 }
 
 function subscribeToWindowFullscreen(onChange: () => void): () => void {
+  if ("__TAURI_INTERNALS__" in window) {
+    window.addEventListener("resize", onChange);
+    return () => window.removeEventListener("resize", onChange);
+  }
   const bridge = macosDesktopBridge();
   if (
     typeof bridge?.getWindowFullscreenState !== "function" ||
@@ -109,6 +113,10 @@ function subscribeToWindowFullscreen(onChange: () => void): () => void {
 }
 
 function readWindowFullscreen(): boolean {
+  if ("__TAURI_INTERNALS__" in window)
+    return (
+      window.outerHeight >= window.screen.height - 1 && window.outerWidth >= window.screen.width - 1
+    );
   if (windowFullscreenSnapshot === null) {
     const getWindowFullscreenState = macosDesktopBridge()?.getWindowFullscreenState;
     windowFullscreenSnapshot =

@@ -46,9 +46,24 @@ fn bundled_server_path() -> io::Result<PathBuf> {
     Ok(server)
 }
 
-fn pick_free_port() -> io::Result<u16> {
+// WebKit keys local storage by origin. Keep the same loopback port across launches.
+fn pick_free_port(profile: &Path) -> io::Result<u16> {
+    let path = profile.join("webview-port");
+    if let Some(port) = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| s.trim().parse::<u16>().ok())
+        .filter(|port| *port >= 1024)
+    {
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return Ok(port);
+        }
+        // A concurrent launch must never replace the primary profile's origin.
+        return Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port());
+    }
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
-    Ok(listener.local_addr()?.port())
+    let port = listener.local_addr()?.port();
+    std::fs::write(path, port.to_string())?;
+    Ok(port)
 }
 
 fn pairing_url(line: &str, port: u16) -> Option<tauri::Url> {
@@ -78,7 +93,7 @@ fn wait_for_http_listener(port: u16, timeout: Duration) -> bool {
 
 pub fn start(profile_dir: &Path) -> io::Result<(Services, tauri::Url)> {
     let server = bundled_server_path()?;
-    let port = pick_free_port()?;
+    let port = pick_free_port(profile_dir)?;
     let mut cmd = Command::new(&server);
     cmd.current_dir(profile_dir)
         .env("NO_COLOR", "1")
@@ -97,7 +112,14 @@ pub fn start(profile_dir: &Path) -> io::Result<(Services, tauri::Url)> {
         .env_remove("COMPOSE_DESKTOP_PROTOCOL_REGISTRATION_MANAGED")
         .env_remove("COMPOSE_DESKTOP_APP_USER_MODEL_ID")
         .env_remove("NODE_PATH")
-        .args(["start", "--host", "127.0.0.1", "--port", &port.to_string(), "--base-dir"])
+        .args([
+            "start",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            &port.to_string(),
+            "--base-dir",
+        ])
         .arg(profile_dir)
         .stdout(Stdio::piped());
 
@@ -152,4 +174,17 @@ fn only_accept_local_pairing_links_for_selected_port() {
     ] {
         assert!(pairing_url(&bad, 43123).is_none());
     }
+}
+
+#[test]
+fn remembers_the_primary_origin_even_if_a_second_window_needs_another_port() {
+    let profile = env::temp_dir().join(format!("compose-origin-{}", std::process::id()));
+    std::fs::create_dir(&profile).unwrap();
+    let port = pick_free_port(&profile).unwrap();
+    let occupied = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    assert_ne!(pick_free_port(&profile).unwrap(), port);
+    drop(occupied);
+    assert_eq!(pick_free_port(&profile).unwrap(), port);
+    std::fs::remove_file(profile.join("webview-port")).unwrap();
+    std::fs::remove_dir(profile).unwrap();
 }

@@ -4695,10 +4695,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
-    // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
+    // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped,
+    // except internal Team session markers so Teams stay recoverable without the Labs toggle.
+    const isTeamGroup =
+      command.group !== undefined &&
+      command.group.id === `team-${command.projectId}` &&
+      command.group.name === "Team";
     const group =
       command.group !== undefined &&
-      (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
+      (isTeamGroup || (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled)
         ? command.group
         : undefined;
     const thread: OrchestrationV2AppThread = {

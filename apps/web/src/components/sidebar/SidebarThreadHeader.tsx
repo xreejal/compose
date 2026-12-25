@@ -1,8 +1,11 @@
+import { useTeams } from "../team/teamStore";
+import { selectSession } from "../team/teamSessions";
 import { Link } from "@tanstack/react-router";
 import { WorkspaceGlyph } from "./WorkspaceGlyph";
 import { useGT } from "gt-react";
-import { SearchIcon, XIcon } from "lucide-react";
+import { ChevronRight, SearchIcon, XIcon } from "lucide-react";
 import {
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -54,6 +57,8 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const [team, save, sessions] = useTeams();
+  const [expanded, setExpanded] = useState(false);
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const focusSearch = (input: HTMLInputElement | null) => {
     searchInputRef.current = input;
@@ -146,17 +151,62 @@ export function SidebarThreadHeader({
         ) : null}
       </SharedTooltipTrigger>
       {projectScope}
-      <Link
-        to="/teams"
-        onClick={() => {
-          if (isMobile) setOpenMobile(false);
-        }}
-        className="flex h-9 min-w-0 items-center pointer-coarse:min-h-11 gap-2.5 rounded-lg px-2 text-sm text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
-        activeProps={{ className: "bg-sidebar-row-active" }}
-      >
-        <WorkspaceGlyph name="teams" className="size-4 text-(--sidebar-icon-color)" />
-        {gt`Teams`}
-      </Link>
+      <div className="flex items-center gap-1">
+        <Link
+          to="/teams"
+          onClick={() => {
+            if (isMobile) setOpenMobile(false);
+          }}
+          className="flex h-9 min-w-0 flex-1 items-center pointer-coarse:min-h-11 gap-2.5 rounded-lg px-2 text-sm text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
+          activeProps={{ className: "bg-sidebar-row-active" }}
+        >
+          <WorkspaceGlyph name="teams" className="size-4 text-(--sidebar-icon-color)" />
+          {gt`Teams`}
+        </Link>
+        {sessions.length > 0 && (
+          <Button
+            variant="ghost-muted"
+            size="icon-xs"
+            aria-label={gt`Team sessions`}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <ChevronRight className={expanded ? "rotate-90" : ""} />
+          </Button>
+        )}
+      </div>
+      {expanded && sessions.length > 0 && (
+        <div className="ml-4 max-h-44 overflow-y-auto border-l border-border/60 pl-2">
+          {sessions.map((session) => (
+            <Link
+              key={session.threadKey}
+              to="/teams"
+              onClick={() => {
+                save((current) => selectSession(current, session.key, session.threadKey));
+                if (isMobile) setOpenMobile(false);
+              }}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover"
+              activeProps={{
+                className:
+                  team.selectedProjectKey === session.key &&
+                  team.projects.some(
+                    (p) => p.key === session.key && p.threadKey === session.threadKey,
+                  )
+                    ? "bg-sidebar-row-active text-sidebar-foreground"
+                    : "",
+              }}
+            >
+              <span className="truncate">{session.title}</span>
+              <time className="ml-auto shrink-0 text-xs" dateTime={session.createdAt}>
+                {new Date(session.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </time>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

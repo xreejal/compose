@@ -1,3 +1,4 @@
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { threadRuntimeIsActive } from "@compose/client-runtime/state/models";
@@ -295,7 +296,7 @@ export default function CompanyChat({
         : [...current.projects, change(project)];
       return {
         ...current,
-        selectedProjectKey: projectKey,
+        selectedProjectKey: current.selectedProjectKey ?? projectKey,
         projects: projectsList,
       };
     });
@@ -354,7 +355,8 @@ export default function CompanyChat({
   function startFreshKeepMemory() {
     updateProject((p) => {
       const { threadKey: _old, ...rest } = p;
-      return { ...rest };
+      const history = threadKey ? [...new Set([...(p.history ?? []), threadKey])] : p.history;
+      return { ...rest, fresh: true, ...(history ? { history } : {}) };
     });
     writeDraft("");
     setPending(null);
@@ -416,7 +418,7 @@ export default function CompanyChat({
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       if (useChatDrafts.getState()[draftKey] === text) writeDraft("");
       if (!thread) {
-        updateProject((p) => ({ ...p, threadKey: nextThreadKey }));
+        updateProject((p) => ({ ...p, fresh: false, threadKey: nextThreadKey }));
         if (!(await waitForThreadShell(ref))) {
           setError(gt`Message sent. Still waiting for the conversation to sync.`);
         }
@@ -458,10 +460,12 @@ export default function CompanyChat({
 
   return (
     <main className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col text-sm">
-      {inline && (
-        <div className="h-[var(--workspace-topbar-height)] shrink-0 [-webkit-app-region:drag]" />
-      )}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/65 px-3 py-2">
+      <header
+        className={cn(
+          "flex min-h-[var(--workspace-topbar-height)] shrink-0 items-center justify-between gap-2 border-b border-border/65 px-3",
+          inline && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+        )}
+      >
         <div className="flex min-w-0 items-center gap-1.5">
           <UsersRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="text-muted-foreground">{gt`Team`}</span>
@@ -472,7 +476,7 @@ export default function CompanyChat({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="max-w-60"
+                  className="min-w-0 max-w-60"
                   aria-label={gt`Switch project`}
                 />
               }
@@ -498,6 +502,20 @@ export default function CompanyChat({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
+          {scope && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={gt`Org chart`}
+              onClick={() => {
+                setViewsView("org");
+                setViewsOpen(true);
+              }}
+            >
+              <Network className="size-3.5" />
+              <span className="hidden sm:inline">{gt`Org chart`}</span>
+            </Button>
+          )}
           {threadKey ? (
             <Button
               size="sm"

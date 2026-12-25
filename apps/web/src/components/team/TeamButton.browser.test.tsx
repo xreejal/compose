@@ -114,6 +114,7 @@ it("opens orchestration and connects it to the active thread log", async () => {
   await expect.element(send).toBeEnabled();
   await send.click();
   await vi.waitFor(() => expect(launches).toHaveLength(1));
+  expect(launches[0]?.group?.id).toEqual("team-project-render");
   expect(launches[0]?.initialMessage?.text).toContain("Keep exports reversible");
   expect(launches[0]?.initialMessage?.text).toContain('Work strictly inside "render"');
   expect(launches[0]?.initialMessage?.text).toContain("Founder’s goal: Ship the editor");
@@ -135,6 +136,7 @@ it("opens orchestration and connects it to the active thread log", async () => {
       worker,
       {
         ...created,
+        group: launches[0]!.group,
         items: created.items.map((item) =>
           item.type === "user_message"
             ? {
@@ -162,4 +164,12 @@ it("opens orchestration and connects it to the active thread log", async () => {
     expect(stored.projects?.[0]?.threadKey).toBeUndefined();
     expect(stored.projects?.[0]?.memory).toContain("Keep exports reversible");
   });
+
+  await page.getByRole("button", { name: "Team sessions" }).click();
+  await page.getByRole("link", { name: new RegExp(created.title) }).click();
+  await vi.waitFor(() =>
+    expect(chat.element().textContent).toContain("Answer 0 for " + created.id),
+  );
+  await page.getByRole("button", { name: "Org chart", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Chat log", exact: true })).toBeVisible();
 });

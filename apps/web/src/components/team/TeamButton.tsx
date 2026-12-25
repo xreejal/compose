@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@compose/client-runtime/environment";
 import type { ScopedThreadRef } from "@compose/contracts";
 import { UsersRound } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
@@ -19,8 +20,10 @@ export interface TeamProps extends ButtonProps {
 }
 
 export function TeamButton(props: ButtonProps) {
-  const [team] = useTeams();
-  const project = findTeamProject(team, props.scope);
+  const [team, , sessions] = useTeams();
+  const session = sessions.find((s) => s.threadKey === scopedThreadKey(props.scope));
+  const project =
+    findTeamProject(team, props.scope) ?? team.projects.find((p) => p.key === session?.key);
   return project ? <SessionButton {...props} team={team} project={project} /> : null;
 }
 
@@ -36,7 +39,7 @@ function SessionButton(props: TeamProps) {
         onClick={() => setOpen(true)}
       >
         <UsersRound size={15} />
-        <span className="hidden md:inline">{gt`Team`}</span>
+        <span className="hidden md:inline">{gt`Team views`}</span>
       </button>
       {open && (
         <Suspense fallback={<span aria-live="polite">…</span>}>

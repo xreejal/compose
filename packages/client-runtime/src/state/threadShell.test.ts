@@ -115,6 +115,19 @@ describe("v2 thread shell lists", () => {
     expect(groups()).toEqual([group, group]);
   });
 
+  it("keeps internal Team session markers even while Thread groups is off", () => {
+    const { registry, threads, snapshotAtom, threadGroupsEnabledAtom } = makeHarness([
+      environmentId,
+    ]);
+    const teamGroup = { id: `team-${v2ThreadShell.projectId}`, name: "Team" };
+    registry.set(threadGroupsEnabledAtom(environmentId), false);
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [{ ...v2ThreadShell, group: teamGroup }],
+    });
+    expect(registry.get(threads.threadShellsAtom)[0]?.group).toEqual(teamGroup);
+  });
+
   it("hides a moved thread's copy only once its continuation is known to be archived or deleted", () => {
     const { registry, threads, snapshotAtom, shellStateAtom, threadFamilyAtom, catalogValueAtom } =
       makeHarness([environmentId, remoteEnvironmentId]);

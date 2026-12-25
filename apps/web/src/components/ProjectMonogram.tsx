@@ -1,12 +1,10 @@
 import type { ProjectIconColor } from "@compose/contracts";
-import { projectIconColorClassName } from "../projectIconColors";
 import { cn } from "~/lib/utils";
 
 const monogramSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export function ProjectMonogram({
   text,
-  color,
   className,
 }: {
   readonly text: string;
@@ -24,11 +22,8 @@ export function ProjectMonogram({
         viewBox="0 0 16 16"
         className={cn(
           "size-full overflow-hidden rounded-[25%] font-mono select-none",
-          projectIconColorClassName(color),
+          "bg-black text-white ring-1 ring-white/15",
         )}
-        style={{
-          backgroundColor: "color-mix(in srgb, currentColor 14%, transparent)",
-        }}
       >
         <text
           x="8"

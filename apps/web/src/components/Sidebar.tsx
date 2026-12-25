@@ -1274,8 +1274,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
   const shells = useQuietThreadShells(isSearchingThreads);
-  const [teams] = useTeams();
+  const [teams, , teamSessions] = useTeams();
   const teamKeys = teamProjectThreadKeys(teams);
+  for (const session of teamSessions) teamKeys.add(session.threadKey);
   const allThreads = teamKeys.size
     ? shells.filter((t) => !teamKeys.has(scopedThreadKey(scopeThreadRef(t.environmentId, t.id))))
     : shells;

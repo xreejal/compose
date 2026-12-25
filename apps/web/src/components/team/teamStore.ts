@@ -1,3 +1,5 @@
+import { useQuietThreadShells } from "../../state/entities";
+import { recoverTeams, teamSessions } from "./teamSessions";
 import { createContext } from "react";
 import * as Schema from "effect/Schema";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -23,6 +25,8 @@ const TeamProjectSchema = Schema.Struct({
   memoryUpdatedAt: Schema.optional(Schema.Number),
   handledProposals: Schema.optional(Schema.Array(Schema.String)),
   threadKey: Schema.optional(Schema.String),
+  fresh: Schema.optional(Schema.Boolean),
+  history: Schema.optional(Schema.Array(Schema.String)),
 });
 
 const TeamStateSchema = Schema.Struct({
@@ -41,7 +45,14 @@ const empty: TeamState = { projects: [] };
  * and strictly isolated persistent memory per project.
  */
 export function useTeams() {
-  return useLocalStorage("compose:teams:v2", empty, TeamStateSchema);
+  const [state, write] = useLocalStorage("compose:teams:v2", empty, TeamStateSchema);
+  const shells = useQuietThreadShells();
+  const sessions = teamSessions(state, shells);
+  const save: typeof write = (change) =>
+    write((current) =>
+      typeof change === "function" ? change(recoverTeams(current, sessions)) : change,
+    );
+  return [recoverTeams(state, sessions), save, sessions] as const;
 }
 
 export function findTeamProject(state: TeamState, ref: ScopedThreadRef): TeamProject | null {

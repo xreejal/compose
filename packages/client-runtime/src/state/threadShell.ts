@@ -572,6 +572,9 @@ export function createEnvironmentThreadShellAtoms(input: {
     return phased;
   };
 
+  // Keep internal Team session markers visible even while the Labs thread groups toggle is off.
+  const isTeamGroup = (thread: OrchestrationV2ThreadShell) =>
+    thread.group?.id === `team-${thread.projectId}` && thread.group.name === "Team";
   // One copy for each thread, so rows keep their identity between snapshots.
   const ungrouped = new WeakMap<OrchestrationV2ThreadShell, OrchestrationV2ThreadShell>();
   const environmentThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -579,10 +582,10 @@ export function createEnvironmentThreadShellAtoms(input: {
       let threads = get(input.snapshotAtom(environmentId))?.threads ?? EMPTY_THREADS;
       if (
         !get(input.threadGroupsEnabledAtom(environmentId)) &&
-        threads.some((thread) => thread.group)
+        threads.some((thread) => thread.group && !isTeamGroup(thread))
       ) {
         threads = threads.map((thread) => {
-          if (!thread.group) return thread;
+          if (!thread.group || isTeamGroup(thread)) return thread;
           let copy = ungrouped.get(thread);
           if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
           return copy;

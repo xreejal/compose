@@ -3270,13 +3270,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         DateTime.toEpochMillis(taggedShell.updatedAt),
       );
       // A new thread starts in the group its create names, and ungrouped while the setting is off.
-      const createdGroup = (id: string) =>
+      const createdGroup = (id: string, nextGroup: typeof group = group) =>
         orchestrator
           .dispatch({
             ...create,
             commandId: CommandId.make(`${id}-create`),
             threadId: ThreadId.make(id),
-            group,
+            group: nextGroup,
           })
           .pipe(
             Effect.andThen(orchestrator.getThreadProjection(ThreadId.make(id))),
@@ -3379,6 +3379,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.equal(DateTime.formatIso(joiner.snoozedUntil!), "2099-07-25T09:00:00.000Z");
       yield* settings.updateSettings({ threadGroupsEnabled: false });
       assert.isNull(yield* createdGroup("lifecycle-ungrouped-create"));
+      const teamGroup = { id: `team-${create.projectId}`, name: "Team" };
+      assert.deepEqual(yield* createdGroup("lifecycle-team-create", teamGroup), teamGroup);
 
       const preAutoProjection = yield* orchestrator.getThreadProjection(threadId);
       const staleAutoSettle = yield* orchestrator
