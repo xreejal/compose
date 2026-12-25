@@ -1,0 +1,22 @@
+{
+  "name": "@compose/source-control-definitions",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": {
+      "types": "./src/registry.ts",
+      "import": "./src/registry.ts"
+    }
+  },
+  "dependencies": {
+    "@compose/source-control-azure-devops": "workspace:*",
+    "@compose/source-control-bitbucket": "workspace:*",
+    "@compose/source-control-core": "workspace:*",
+    "@compose/source-control-cursor-origin": "workspace:*",
+    "@compose/source-control-forgejo": "workspace:*",
+    "@compose/source-control-gitcafe": "workspace:*",
+    "@compose/source-control-github": "workspace:*",
+    "@compose/source-control-gitlab": "workspace:*",
+    "@compose/source-control-tanstack-source": "workspace:*"
+  }
+}

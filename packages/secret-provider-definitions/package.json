@@ -1,0 +1,15 @@
+{
+  "name": "@compose/secret-provider-definitions",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": {
+      "types": "./src/registry.ts",
+      "import": "./src/registry.ts"
+    }
+  },
+  "dependencies": {
+    "@compose/secret-provider-core": "workspace:*",
+    "@compose/secret-provider-onepassword": "workspace:*"
+  }
+}

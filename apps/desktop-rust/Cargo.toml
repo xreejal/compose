@@ -1,0 +1,15 @@
+[package]
+name = "compose-desktop-rust"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+compose-engine = { path = "../../crates/compose-engine" }
+tauri = { version = "2", features = [] }

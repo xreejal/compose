@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Minimal dev-only capability with no privileged IPC permissions.",
+  "windows": ["main"],
+  "permissions": []
+}
