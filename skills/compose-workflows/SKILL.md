@@ -2,6 +2,7 @@
 name: compose-workflows
 description: Author, edit, run, and debug durable compose workflows (`~/.compose-rust/workflows/*.ts`). Use when asked to build or change a multi-step compose automation tying together agent threads, code steps, schedules, webhooks, issue/PR trackers, or human approvals, or to inspect, resume, signal, or cancel workflow runs.
 ---
+testing 
 
 # compose workflows
 
