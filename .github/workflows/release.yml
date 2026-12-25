@@ -74,8 +74,14 @@ jobs:
             ### Install (Apple Silicon)
             1. Download `compose-${{ steps.version.outputs.version }}-arm64.dmg` below.
             2. Open the DMG and drag **compose** into **Applications**.
-            3. Because this build is unsigned, run once in Terminal before launching:
-               ```bash
-               xattr -cr /Applications/compose.app
-               ```
-            4. Launch **compose** from Applications.
+            3. Open **compose** from **Applications**. This beta isn’t notarized by Apple.
+            4. If macOS says it can’t verify the developer, click **Done**. Only continue if you trust the download.
+            5. Go to **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to compose, and confirm when prompted.
+
+            **Terminal alternative** for a trusted download only. This removes the quarantine flag from the installed app. Run it once, then open **compose** again.
+
+            ```sh
+            xattr -d com.apple.quarantine /Applications/compose.app
+            ```
+
+            If macOS reports malware or a damaged app, stop. See [Apple’s security guidance](https://support.apple.com/en-us/102445).

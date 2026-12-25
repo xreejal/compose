@@ -19,6 +19,6 @@ if [[ -f "$DMG" ]]; then
   echo "Done! Distributable installer:"
   echo "  $ROOT/$DMG"
   echo ""
-  echo "For unsigned builds, open via right-click -> Open, or run:"
-  echo "  xattr -cr /Applications/compose.app"
+  echo "If macOS cannot verify this trusted build, click Done, then go to"
+  echo "System Settings → Privacy & Security → Open Anyway."
 fi

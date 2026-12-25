@@ -579,8 +579,6 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
   yield* codesignTarget({ target: bundledDesktopBin, identity: signIdentity });
   yield* codesignTarget({ target: appDir, identity: signIdentity });
 
-  yield* fs.symlink("/Applications", path.join(dmgRoot, "Applications"));
-
   const outputDir = path.resolve(repoRoot, options.outputDir);
   yield* fs.makeDirectory(outputDir, { recursive: true });
   if (options.keepApp) {
@@ -593,18 +591,14 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
   yield* fs.remove(dmgPath, { force: true });
 
   yield* runCommand(
-    ChildProcess.make("hdiutil", [
-      "create",
-      "-volname",
+    ChildProcess.make("bash", [
+      path.join(repoRoot, "scripts/dmg/package.sh"),
+      stageRoot,
+      appDir,
       `compose ${options.version}`,
-      "-srcfolder",
-      dmgRoot,
-      "-ov",
-      "-format",
-      "UDZO",
       dmgPath,
     ]),
-    "hdiutil create",
+    "package macOS installer",
   );
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

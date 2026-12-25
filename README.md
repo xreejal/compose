@@ -23,11 +23,17 @@ https://github.com/user-attachments/assets/4d73afd9-42d9-4ee5-b9de-2613f7afed46
 
 1. Download the latest `compose-*-arm64.dmg` from [Releases](https://github.com/xreejal/compose/releases).
 2. Open the DMG and drag **compose** into **Applications**.
-3. Because the build is unsigned, run once in Terminal before launching:
-   ```sh
-   xattr -cr /Applications/compose.app
-   ```
-4. Launch **compose** from Applications.
+3. Open **compose** from **Applications**. This beta isn’t notarized by Apple.
+4. If macOS says it can’t verify the developer, click **Done**. Only continue if you trust the download.
+5. Go to **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to compose, and confirm when prompted.
+
+**Terminal alternative** for a trusted download only. This removes the quarantine flag from the installed app. Run it once, then open **compose** again.
+
+```sh
+xattr -d com.apple.quarantine /Applications/compose.app
+```
+
+If macOS reports malware or a damaged app, stop. See [Apple’s security guidance](https://support.apple.com/en-us/102445).
 
 ## Building & running from source
 
@@ -43,7 +49,7 @@ pnpm install --frozen-lockfile
 ./"Compose Rust.command"
 ```
 
-To build a standalone distributable `.dmg` locally:
+Building the macOS installer requires Swift and Python 3 with venv. The packaging script installs dmgbuild in a temporary virtual environment.
 
 ```sh
 ./scripts/package-compose-mac.sh arm64 0.1.0
