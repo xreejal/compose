@@ -6,7 +6,7 @@
 
 <p align="center">A quiet, notebook-inspired macOS desktop workspace for coding agents, built with Tauri and Rust.</p>
 
-https://github.com/user-attachments/assets/9d1b01cd-4929-4329-a946-c28241a508aa
+https://github.com/user-attachments/assets/4d73afd9-42d9-4ee5-b9de-2613f7afed46
 
 ## Highlights
 
