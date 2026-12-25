@@ -337,6 +337,38 @@ const codesignTarget = Effect.fn("codesignTarget")(function* (input: {
   yield* runCommand(ChildProcess.make("codesign", args), `codesign ${input.target}`);
 });
 
+function createSanitizedReleaseEnv(version: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) env[key] = value;
+  }
+  for (const key of [
+    "VITE_HTTP_URL",
+    "VITE_WS_URL",
+    "VITE_DEV_SERVER_URL",
+    "COMPOSE_DEV_ALLOWED_ORIGINS",
+    "COMPOSE_DEV_AUTH_TOKEN",
+    "COMPOSE_DESKTOP_DEV",
+    "COMPOSE_DESKTOP_HOST_SCOPE",
+    "COMPOSE_DESKTOP_PROTOCOL_REGISTRATION_MANAGED",
+    "COMPOSE_DESKTOP_APP_USER_MODEL_ID",
+    "COMPOSE_HOME",
+    "COMPOSE_PORT",
+    "COMPOSE_PORT_OFFSET",
+    "NODE_PATH",
+  ]) {
+    delete env[key];
+  }
+  for (const key of Object.keys(env)) {
+    if (key.startsWith("T3CODE_") || key.startsWith("T3_")) {
+      delete env[key];
+    }
+  }
+  env.NODE_ENV = "production";
+  env.APP_VERSION = version;
+  return env;
+}
+
 const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
   readonly arch: BuildArch;
   readonly version: string;
@@ -358,6 +390,7 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
   const rustTarget = rustTargetForArch(options.arch);
   const cargoCmd = yield* resolveSpawnCommand("cargo", []);
   const vpCmd = yield* resolveSpawnCommand("vp", []);
+  const releaseEnv = createSanitizedReleaseEnv(options.version);
 
   if (!options.skipBuild) {
     yield* Effect.log("[release-mac] Building web frontend...");
@@ -368,6 +401,7 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
         {
           cwd: repoRoot,
           shell: vpCmd.shell,
+          env: releaseEnv,
         },
       ),
       "vp run --filter @compose/web build",
@@ -378,6 +412,7 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
       ChildProcess.make(vpCmd.command, [...vpCmd.args, "run", "--filter", "compose", "build"], {
         cwd: repoRoot,
         shell: vpCmd.shell,
+        env: releaseEnv,
       }),
       "vp run --filter compose build",
     );
@@ -391,7 +426,7 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
     yield* runCommand(
       ChildProcess.make(process.execPath, exeArgs, {
         cwd: repoRoot,
-        env: { ...process.env, APP_VERSION: options.version },
+        env: releaseEnv,
       }),
       "node apps/server/scripts/cli.ts build-exe",
     );
@@ -505,6 +540,15 @@ const buildMacRelease = Effect.fn("buildMacRelease")(function* (options: {
   for (const entry of yield* fs.readDirectory(clientResourcesDir, { recursive: true })) {
     if (entry.endsWith(".map")) {
       yield* fs.remove(path.join(clientResourcesDir, entry), { force: true });
+      continue;
+    }
+    if (entry.endsWith(".js") || entry.endsWith(".mjs")) {
+      const content = yield* fs.readFileString(path.join(clientResourcesDir, entry));
+      if (/VITE_HTTP_URL:`https?:|VITE_WS_URL:`wss?:|VITE_DEV_SERVER_URL:`https?:/.test(content)) {
+        return yield* new MacReleaseError({
+          messageText: `Refusing release bundle with baked dev URL in ${entry}`,
+        });
+      }
     }
   }
 

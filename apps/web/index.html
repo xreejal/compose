@@ -107,17 +107,84 @@
         height: 96px;
       }
 
-      #boot-shell-wordmark {
-        animation: boot-wordmark-breathe 2.2s ease-in-out infinite;
+      #boot-shell-logo {
+        width: min(218px, 86vw);
+        height: 106px;
+        flex: none;
+        color: color-mix(in srgb, currentColor 70%, #c09a60);
       }
 
-      @keyframes boot-wordmark-breathe {
-        0%,
-        100% {
-          opacity: 0.45;
+      /* The nib sits at the feather's local origin. A single path drives both
+         the pen and the ink, so their timing stays aligned at any scale. */
+      #boot-quill {
+        transform: translate(136px, 66px) rotate(-9deg);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        @supports (offset-path: url(#boot-ink)) {
+          #boot-shell-logo {
+            animation: boot-signature 3.1s linear infinite;
+          }
+
+          #boot-ink {
+            stroke-dasharray: 1;
+            animation: boot-write 3.1s ease-in-out infinite;
+          }
+
+          #boot-quill {
+            transform: none;
+            offset-path: url(#boot-ink);
+            offset-anchor: 0 0;
+            offset-rotate: 0deg;
+            animation: boot-write 3.1s ease-in-out infinite;
+          }
+
+          #boot-feather {
+            animation: boot-lift 3.1s ease-in-out infinite;
+          }
         }
-        50% {
-          opacity: 0.96;
+      }
+
+      @keyframes boot-write {
+        0% {
+          stroke-dashoffset: 1;
+          offset-distance: 0%;
+        }
+        66%,
+        100% {
+          stroke-dashoffset: 0;
+          offset-distance: 100%;
+        }
+      }
+
+      @keyframes boot-lift {
+        0%,
+        66% {
+          transform: none;
+        }
+        21%,
+        47% {
+          transform: rotate(4deg);
+        }
+        34%,
+        58% {
+          transform: rotate(-4deg);
+        }
+        76%,
+        100% {
+          transform: translateY(-6px) rotate(-9deg);
+        }
+      }
+
+      @keyframes boot-signature {
+        0%,
+        96%,
+        100% {
+          opacity: 0;
+        }
+        5%,
+        82% {
+          opacity: 1;
         }
       }
 
@@ -417,22 +484,35 @@
     <div id="root">
       <div id="boot-shell">
         <div id="boot-shell-card" aria-label="compose splash screen">
-          <div
-            id="boot-shell-wordmark"
-            role="img"
-            aria-label="compose"
-            style="
-              font-family:
-                Georgia, &quot;Iowan Old Style&quot;, &quot;Palatino Linotype&quot;, serif;
-              font-size: 2rem;
-              font-weight: 400;
-              letter-spacing: -0.02em;
-              color: var(--boot-foreground, #e8dcc6);
-              opacity: 0.92;
-            "
-          >
-            compose
-          </div>
+          <svg id="boot-shell-logo" viewBox="0 0 188 96" role="img" aria-label="compose">
+            <path
+              id="boot-ink"
+              pathLength="1"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M30 65 C29 59 17 65 20 72 Q23 78 34 67
+                 C44 54 44 76 35 74 C29 73 36 62 40 65 Q45 69 51 62
+                 L46 74 Q60 54 57 66 L54 74 Q68 55 65 67 Q61 79 74 63
+                 L65 89 Q70 63 80 63 C90 64 79 79 74 73 Q79 77 90 65
+                 C101 54 100 76 91 74 C85 73 91 61 97 65 Q103 69 112 60
+                 C106 68 119 71 109 74 Q104 76 118 68
+                 C136 57 124 60 120 67 Q115 82 141 68"
+            />
+            <g id="boot-quill" fill="currentColor">
+              <path
+                id="boot-feather"
+                d="M0 0 Q3 -8 6 -13 C8 -30 20 -41 34 -46 Q43 -49 45 -53
+                   Q45 -39 34 -36 Q39 -36 42 -38 Q36 -27 31 -27
+                   Q23 -27 20 -25 Q24 -26 31 -25 Q25 -18 21 -19
+                   Q16 -19 13 -16 Q16 -18 21 -17 C15 -13 9 -18 4 -5 Z
+                   M6 -12 Q14 -31 32 -42 Q17 -34 6 -12"
+                fill-rule="evenodd"
+              />
+            </g>
+          </svg>
           <div id="boot-shell-progress" hidden>
             <p id="boot-shell-progress-title">Finishing update</p>
             <div id="boot-shell-progress-track" aria-hidden="true">
