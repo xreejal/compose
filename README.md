@@ -8,7 +8,7 @@
 
 ## Overview Video
 
-https://github.com/user-attachments/assets/4d73afd9-42d9-4ee5-b9de-2613f7afed46
+https://github.com/user-attachments/assets/d23eee10-56fd-482d-8362-337b4bcf8a19
 
 ## Highlights
 
