@@ -518,9 +518,13 @@ struct Collector {
 }
 
 impl Collector {
+    fn new_system() -> System {
+        System::new().expect("failed to initialize sysinfo System")
+    }
+
     fn new() -> Self {
         Self {
-            system: System::new(),
+            system: Self::new_system(),
             sequence: 0,
             cpu_baseline_refreshed_at: None,
         }
@@ -644,7 +648,7 @@ impl Collector {
             .keys()
             .any(|pid| !keep.contains(pid))
         {
-            self.system = System::new();
+            self.system = Self::new_system();
             let keep = keep.into_iter().collect::<Vec<_>>();
             self.system.refresh_processes_specifics(
                 ProcessesToUpdate::Some(&keep),
@@ -701,7 +705,7 @@ impl Collector {
     #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     fn process_table(&self) -> Vec<ProcessTableEntry> {
         // A separate System preserves snapshot CPU baselines.
-        let mut process_table_system = System::new();
+        let mut process_table_system = Self::new_system();
         process_table_system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
@@ -754,7 +758,7 @@ impl Collector {
                 detail_pids.push(monitor_pid);
             }
             // Detail fields need no baseline. Drop command data and OS handles after each sample.
-            let mut details = System::new();
+            let mut details = Self::new_system();
             details.refresh_processes_specifics(
                 ProcessesToUpdate::Some(&detail_pids),
                 true,
@@ -1922,7 +1926,7 @@ mod tests {
     #[test]
     fn linux_process_table_reports_own_process_like_sysinfo() {
         let collector = Collector::new();
-        let mut system = System::new();
+        let mut system = System::new().expect("failed to initialize sysinfo System");
         system.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
