@@ -1,6 +1,6 @@
 {
   "$schema": "https://compose.invalid/schema/compose.json",
-  "iconPath": "assets/prod/compose-icon.png",
+  "iconPath": "assets/prod/compose-quill.png",
   "scripts": [
     {
       "name": "Dev",

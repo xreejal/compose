@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
-  <rect x="64" y="64" width="896" height="896" rx="210" fill="#0b0b0a" stroke="#2e2b26" stroke-width="12"/>
-  <rect x="268" y="268" width="24" height="488" rx="12" fill="#a49783"/>
-  <rect x="356" y="314" width="400" height="44" rx="22" fill="#e7dbc5"/>
-  <rect x="356" y="490" width="328" height="44" rx="22" fill="#e7dbc5"/>
-  <rect x="356" y="666" width="204" height="44" rx="22" fill="#a49783"/>
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="128" height="128" rx="28" fill="#0A0A09"/>
+  <g transform="translate(22 108) scale(1.78)" fill="#E8DCC6">
+    <path d="M0 0 Q3 -8 6 -13 C8 -30 20 -41 34 -46 Q43 -49 45 -53 Q45 -39 34 -36 Q39 -36 42 -38 Q36 -27 31 -27 Q23 -27 20 -25 Q24 -26 31 -25 Q25 -18 21 -19 Q16 -19 13 -16 Q16 -18 21 -17 C15 -13 9 -18 4 -5 Z M6 -12 Q14 -31 32 -42 Q17 -34 6 -12" fill-rule="evenodd"/>
+  </g>
 </svg>

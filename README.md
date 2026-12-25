@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/prod/compose-icon.png" width="88" height="88" alt="compose icon" />
+  <img src="./assets/prod/compose-quill.png" width="96" height="96" alt="compose icon" />
 </p>
 
 <h1 align="center">compose</h1>
