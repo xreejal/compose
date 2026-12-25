@@ -1,0 +1,81 @@
+name: Release compose (macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version without leading v (e.g. 0.1.0)"
+        required: true
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS DMG (arm64)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Setup Rust (aarch64-apple-darwin)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+          targets: aarch64-apple-darwin
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            raw="${GITHUB_REF_NAME#v}"
+          else
+            raw="${{ inputs.version }}"
+            raw="${raw#v}"
+          fi
+          echo "version=$raw" >> "$GITHUB_OUTPUT"
+          echo "tag=v$raw" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS DMG (arm64)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./scripts/package-compose-mac.sh arm64 "${{ steps.version.outputs.version }}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: compose ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release/compose-*-arm64.dmg
+            release/compose-*-arm64.dmg.sha256
+          body: |
+            A quiet, notebook-inspired macOS desktop workspace for coding agents, built with Tauri and Rust.
+
+            ### Install (Apple Silicon)
+            1. Download `compose-${{ steps.version.outputs.version }}-arm64.dmg` below.
+            2. Open the DMG and drag **compose** into **Applications**.
+            3. Because this build is unsigned, run once in Terminal before launching:
+               ```bash
+               xattr -cr /Applications/compose.app
+               ```
+            4. Launch **compose** from Applications.

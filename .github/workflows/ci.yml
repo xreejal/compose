@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Typecheck & Web Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Rust tests
+        run: |
+          cargo test --locked --manifest-path crates/compose-engine/Cargo.toml
+          cargo test --locked --manifest-path crates/compose-dev/Cargo.toml
+          cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
+
+      - name: Build web client
+        run: vp run --filter @compose/web build
+
+      - name: Check formatting
+        run: vp fmt --check
+
+  macos:
+    name: macOS Desktop (arm64)
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Setup Rust (aarch64-apple-darwin)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+          targets: aarch64-apple-darwin
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Build web client
+        run: vp run --filter @compose/web build
+
+      - name: Test & check desktop shell
+        run: |
+          cargo test --locked --manifest-path apps/desktop-rust/Cargo.toml
+          cargo check --locked --release --manifest-path apps/desktop-rust/Cargo.toml

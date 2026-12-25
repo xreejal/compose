@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /apps/desktop-rust
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /crates/compose-engine
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /crates/compose-dev
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /native/resource-monitor
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

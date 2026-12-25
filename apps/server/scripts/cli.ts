@@ -18,7 +18,6 @@ import {
   ServerCliBootstrapTooLargeError,
   ServerCliBuildAssetMissingError,
   ServerCliCommandExitError,
-  ServerCliDevelopmentIconSourceMissingError,
   ServerCliDevelopmentIconTargetMissingError,
   ServerCliExecutableImportError,
 } from "./cliErrors.ts";
@@ -48,22 +47,26 @@ const applyDevelopmentIconOverrides = Effect.fn("applyDevelopmentIconOverrides")
 ) {
   const path = yield* Path.Path;
   const fs = yield* FileSystem.FileSystem;
+  let appliedCount = 0;
 
   for (const override of DEVELOPMENT_ICON_OVERRIDES) {
     const sourcePath = path.join(repoRoot, override.sourceRelativePath);
     const targetPath = path.join(serverDir, override.targetRelativePath);
 
     if (!(yield* fs.exists(sourcePath))) {
-      return yield* new ServerCliDevelopmentIconSourceMissingError({ sourcePath });
+      continue;
     }
     if (!(yield* fs.exists(targetPath))) {
       return yield* new ServerCliDevelopmentIconTargetMissingError({ targetPath });
     }
 
     yield* fs.copyFile(sourcePath, targetPath);
+    appliedCount += 1;
   }
 
-  yield* Effect.log("[cli] Applied development icon overrides to dist/client");
+  if (appliedCount > 0) {
+    yield* Effect.log("[cli] Applied development icon overrides to dist/client");
+  }
 });
 
 const buildCmd = Command.make(

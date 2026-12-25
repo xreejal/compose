@@ -16,7 +16,7 @@ The macOS debug client starts the isolated service runner and waits for its loca
 
 For manual debugging, start the services separately with `cargo +1.95.0 run --locked --manifest-path crates/compose-dev/Cargo.toml` using Node 26.14.0. In another terminal run `cargo +1.95.0 run --locked --manifest-path apps/desktop-rust/Cargo.toml -- --external-server`. This mode leaves the services running until you stop them and may require pasting the one-time token from the first terminal.
 
-The client uses http://127.0.0.1:51874 with the API on 127.0.0.1:59914. The profile lives under `~/.compose-rust`. The app identifier is `com.xreejal.compose.rustdev`. Provider CLIs can still access their regular credentials and any projects you choose to open. The inherited Electron commands in README.md use the original app defaults, so use the commands above for this prototype.
+The client uses http://127.0.0.1:51874 with the API on 127.0.0.1:59914. The profile lives under `~/.compose-rust`. The app identifier is `com.xreejal.compose`. Provider CLIs can still access their regular credentials and any projects you choose to open. The inherited Electron commands in README.md use the original app defaults, so use the commands above for this prototype.
 
 ## Verify
 

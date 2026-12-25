@@ -1,6 +1,6 @@
 # Security
 
-Report vulnerabilities to [security@compose.invalid](mailto:security@compose.invalid). The rest of this file is for agents and maintainers auditing compose or triaging
+Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/xreejal/compose/security/advisories/new). The rest of this file is for agents and maintainers auditing compose or triaging
 reports. It defines who is trusted with what, which boundaries a real finding
 crosses, and what is intended.
 
