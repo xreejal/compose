@@ -72,7 +72,7 @@ catalog:
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
-  ws: 8.22.0
+  ws: 8.23.4
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -94,6 +94,7 @@ catalog:
 overrides:
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
+  cross-spawn: 7.1.2
   "@exodus/bytes": 1.15.1
   mdast-util-math: 3.0.0
   micromark-extension-llm-math: 3.1.0
