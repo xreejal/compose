@@ -1,6 +1,6 @@
 import { useTeams } from "../team/teamStore";
 import { selectSession } from "../team/teamSessions";
-import { Link } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { WorkspaceGlyph } from "./WorkspaceGlyph";
 import { useGT } from "gt-react";
 import { ChevronRight, SearchIcon, XIcon } from "lucide-react";
@@ -57,6 +57,10 @@ export function SidebarThreadHeader({
   onClearSearch,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const navigate = useNavigate();
+  const isTeamsRoute = useLocation({
+    select: (location) => location.pathname === "/teams",
+  });
   const [team, save, sessions] = useTeams();
   const [expanded, setExpanded] = useState(false);
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -152,17 +156,20 @@ export function SidebarThreadHeader({
       </SharedTooltipTrigger>
       {projectScope}
       <div className="flex items-center gap-1">
-        <Link
-          to="/teams"
+        <SidebarMenuButton
+          type="button"
+          variant="compose"
+          size="compose"
+          isActive={isTeamsRoute}
+          className="min-w-0 flex-1"
           onClick={() => {
             if (isMobile) setOpenMobile(false);
+            void navigate({ to: "/teams" });
           }}
-          className="flex h-9 min-w-0 flex-1 items-center pointer-coarse:min-h-11 gap-2.5 rounded-lg px-2 text-sm text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
-          activeProps={{ className: "bg-sidebar-row-active" }}
         >
           <WorkspaceGlyph name="teams" className="size-4 text-(--sidebar-icon-color)" />
-          {gt`Teams`}
-        </Link>
+          <span>{gt`Teams`}</span>
+        </SidebarMenuButton>
         {sessions.length > 0 && (
           <Button
             variant="ghost-muted"
@@ -177,34 +184,36 @@ export function SidebarThreadHeader({
       </div>
       {expanded && sessions.length > 0 && (
         <div className="ml-4 max-h-44 overflow-y-auto border-l border-border/60 pl-2">
-          {sessions.map((session) => (
-            <Link
-              key={session.threadKey}
-              to="/teams"
-              onClick={() => {
-                save((current) => selectSession(current, session.key, session.threadKey));
-                if (isMobile) setOpenMobile(false);
-              }}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover"
-              activeProps={{
-                className:
-                  team.selectedProjectKey === session.key &&
-                  team.projects.some(
-                    (p) => p.key === session.key && p.threadKey === session.threadKey,
-                  )
-                    ? "bg-sidebar-row-active text-sidebar-foreground"
-                    : "",
-              }}
-            >
-              <span className="truncate">{session.title}</span>
-              <time className="ml-auto shrink-0 text-xs" dateTime={session.createdAt}>
-                {new Date(session.createdAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                })}
-              </time>
-            </Link>
-          ))}
+          {sessions.map((session) => {
+            const isSelectedSession =
+              isTeamsRoute &&
+              team.selectedProjectKey === session.key &&
+              team.projects.some((p) => p.key === session.key && p.threadKey === session.threadKey);
+            return (
+              <button
+                key={session.threadKey}
+                type="button"
+                onClick={() => {
+                  save((current) => selectSession(current, session.key, session.threadKey));
+                  if (isMobile) setOpenMobile(false);
+                  void navigate({ to: "/teams" });
+                }}
+                className={
+                  isSelectedSession
+                    ? "flex w-full cursor-pointer items-center gap-2 rounded-md bg-sidebar-row-active px-2 py-1.5 text-left text-sm text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset"
+                    : "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-sidebar-muted-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset"
+                }
+              >
+                <span className="truncate">{session.title}</span>
+                <time className="ml-auto shrink-0 text-xs" dateTime={session.createdAt}>
+                  {new Date(session.createdAt).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </time>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

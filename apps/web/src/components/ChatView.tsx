@@ -387,8 +387,8 @@ import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@compose/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
-import { OpenInPicker } from "./chat/OpenInPicker";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
+import type { TeamChatIntegration } from "./team/teamChatIntegration";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
 import {
   PanelLayoutControls,
@@ -524,6 +524,7 @@ type ChatViewProps =
       forceExpandedMobileComposer?: boolean;
       /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
       embedded?: SideChatParentPanel;
+      team?: TeamChatIntegration;
       routeKind: "server";
       draftId?: never;
     }
@@ -534,6 +535,7 @@ type ChatViewProps =
       reserveTitleBarControlInset?: boolean;
       forceExpandedMobileComposer?: boolean;
       embedded?: never;
+      team?: TeamChatIntegration;
       routeKind: "draft";
       draftId: DraftId;
     };
@@ -2127,7 +2129,7 @@ export default function ChatView(props: ChatViewProps) {
     remoteOpenMode: remoteOpenState.mode,
   });
   useOpenFavoriteEditorShortcut({
-    enabled: showOpenInPicker && !backgroundThread,
+    enabled: false,
     environmentId: openInEnvironmentId,
     keybindings,
     availableEditors,
@@ -3718,6 +3720,7 @@ export default function ChatView(props: ChatViewProps) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    team: props.team,
   });
 
   const onWorktreeSetupWorkLocally = () => {
@@ -4111,21 +4114,7 @@ export default function ChatView(props: ChatViewProps) {
     rightPanelAvailable: activeProject !== null,
     rightPanelOpen,
     rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
-    headerAction:
-      !embedded && !rightPanelOpen && showOpenInPicker ? (
-        <OpenInPicker
-          environmentId={openInEnvironmentId}
-          openFavoriteEditorShortcutLabel={shortcutLabelForCommand(
-            keybindings,
-            "editor.openFavorite",
-          )}
-          availableEditors={availableEditors}
-          openInCwd={gitCwd}
-          enableShortcut={false}
-          displayMode="toolbar"
-          compact
-        />
-      ) : null,
+    headerAction: null,
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
@@ -4184,13 +4173,14 @@ export default function ChatView(props: ChatViewProps) {
         data-chat-column
         style={
           {
-            "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
+            "--chat-header-height":
+              embedded || props.team?.hideHeader ? "0px" : "var(--workspace-topbar-height)",
           } as CSSProperties
         }
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
-        {embedded ? null : (
+        {embedded || props.team?.hideHeader ? null : (
           <header
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
@@ -4459,11 +4449,22 @@ export default function ChatView(props: ChatViewProps) {
                             : undefined
                         }
                       >
-                        <DraftHeroHeadline
-                          draftId={draftId}
-                          activeProjectRef={activeProjectRef}
-                          activeProjectTitle={activeProject?.title ?? null}
-                        />
+                        {props.team?.emptyState ? (
+                          <div className="mx-auto max-w-lg space-y-1.5 text-center">
+                            <h1 className="text-2xl font-medium tracking-tight text-foreground">
+                              {props.team.emptyState.title}
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                              {props.team.emptyState.subtitle}
+                            </p>
+                          </div>
+                        ) : (
+                          <DraftHeroHeadline
+                            draftId={draftId}
+                            activeProjectRef={activeProjectRef}
+                            activeProjectTitle={activeProject?.title ?? null}
+                          />
+                        )}
                       </div>
                     </div>
                   ) : null}

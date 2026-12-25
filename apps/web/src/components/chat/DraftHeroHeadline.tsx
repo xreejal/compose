@@ -76,6 +76,31 @@ interface DraftHeroHeadlineProps {
   readonly activeProjectTitle: string | null;
 }
 
+function ProjectPickerLabel({ label }: { readonly label: string }) {
+  const [truncated, setTruncated] = useState(false);
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          className="min-w-0 flex-1 text-sm"
+          onPointerEnter={(event) => {
+            const text = event.currentTarget.firstElementChild;
+            setTruncated(
+              text instanceof HTMLElement &&
+                (text.scrollHeight > text.clientHeight + 1 ||
+                  text.scrollWidth > text.clientWidth + 1),
+            );
+          }}
+        />
+      }
+      label={label}
+      disabled={!truncated}
+    >
+      <DraftProjectName value={label} />
+    </SharedTooltipTrigger>
+  );
+}
+
 export function DraftHeroHeadline({
   draftId,
   activeProjectRef,
@@ -489,12 +514,13 @@ function DraftHeroProjectPicker({
                     defer
                   />
                 ) : null}
-                <SharedTooltipTrigger
-                  render={<span className="min-w-0 flex-1 text-sm" />}
-                  label={label}
-                >
-                  <DraftProjectName value={label} />
-                </SharedTooltipTrigger>
+                {key === ADD_PROJECT_VALUE ? (
+                  <span className="min-w-0 flex-1 text-sm">
+                    <DraftProjectName value={label} />
+                  </span>
+                ) : (
+                  <ProjectPickerLabel label={label} />
+                )}
                 {entry && canPinProjectGroup(entry.group) ? (
                   <ProjectPinButton
                     name={entry.group.displayName}

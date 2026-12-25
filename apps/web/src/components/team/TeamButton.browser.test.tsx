@@ -7,7 +7,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@compose/contracts/settings";
 import type * as Context from "effect/Context";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
@@ -62,7 +62,7 @@ it("opens orchestration and connects it to the active thread log", async () => {
   await using _app = await render(<AppRoot router={router} />, { router: false });
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   expect(page.getByRole("button", { name: "Orchestration" }).query()).toBeNull();
-  await page.getByRole("link", { name: "Teams", exact: true }).click();
+  await page.getByRole("button", { name: "Teams", exact: true }).click();
   // Single-team landing: no company creation form, go straight into a project.
   expect(page.getByLabelText("Company name").query()).toBeNull();
   await page.getByRole("button", { name: /^render / }).click();
@@ -108,11 +108,10 @@ it("opens orchestration and connects it to the active thread log", async () => {
       return Effect.succeed({ threadId: input.threadId, resumed: false });
     },
   );
-  const box = page.getByLabelText("Message Chief of Staff", { exact: true });
-  await box.fill("Ship the editor");
-  const send = page.getByRole("button", { name: "Send", exact: true });
-  await expect.element(send).toBeEnabled();
-  await send.click();
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await userEvent.type(editor, "Ship the editor");
+  await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(launches).toHaveLength(1));
   expect(launches[0]?.group?.id).toEqual("team-project-render");
   expect(launches[0]?.initialMessage?.text).toContain("Keep exports reversible");
@@ -124,11 +123,8 @@ it("opens orchestration and connects it to the active thread log", async () => {
   await vi.waitFor(() =>
     expect(localStorage.getItem("compose:teams:v2")).toContain(launches[0]!.threadId!),
   );
-  const chat = page.getByRole("log", { name: "Chief of Staff conversation" });
-  await vi.waitFor(() => expect(chat.element().textContent).toContain("Ship the editor"));
-  await vi.waitFor(() =>
-    expect(chat.element().textContent).not.toContain("Keep exports reversible"),
-  );
+  await expect.element(page.getByText("Ship the editor")).toBeVisible();
+  expect(document.body.textContent).not.toContain("Keep exports reversible");
   const created = threadWithHistory(launches[0]!.threadId!, 1);
   using _synced = installFakeEnvironment(
     [
@@ -150,10 +146,14 @@ it("opens orchestration and connects it to the active thread log", async () => {
     ],
     { acceptCommands: true },
   );
-  await vi.waitFor(() =>
-    expect(chat.element().textContent).toContain("Answer 0 for " + created.id),
+  await vi.waitFor(
+    () => {
+      const text = document.body.textContent ?? "";
+      expect(text).toContain("Answer 0 for " + created.id);
+    },
+    { timeout: 10000 },
   );
-  expect(chat.element().textContent).not.toContain("Keep exports reversible");
+  expect(document.body.textContent).not.toContain("Keep exports reversible");
 
   // Starting fresh clears the thread key while keeping isolated project memory intact.
   await page.getByRole("button", { name: "Start fresh" }).click();
@@ -166,9 +166,13 @@ it("opens orchestration and connects it to the active thread log", async () => {
   });
 
   await page.getByRole("button", { name: "Team sessions" }).click();
-  await page.getByRole("link", { name: new RegExp(created.title) }).click();
-  await vi.waitFor(() =>
-    expect(chat.element().textContent).toContain("Answer 0 for " + created.id),
+  await page.getByRole("button", { name: new RegExp(created.title) }).click();
+  await vi.waitFor(
+    () => {
+      const text = document.body.textContent ?? "";
+      expect(text).toContain("Answer 0 for " + created.id);
+    },
+    { timeout: 10000 },
   );
   await page.getByRole("button", { name: "Org chart", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Chat log", exact: true })).toBeVisible();

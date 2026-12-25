@@ -11,6 +11,7 @@ export function ProjectMonogram({
   readonly color: ProjectIconColor;
   readonly className?: string | undefined;
 }) {
+  const single = Array.from(monogramSegmenter.segment(text)).length === 1;
   // Wrap the tile to avoid menu/button SVG margin trimming.
   return (
     <span
@@ -21,20 +22,19 @@ export function ProjectMonogram({
       <svg
         viewBox="0 0 16 16"
         className={cn(
-          "size-full overflow-hidden rounded-[25%] font-mono select-none",
-          "bg-black text-white ring-1 ring-white/15",
+          "size-full overflow-hidden rounded-[25%] font-sans select-none",
+          "bg-foreground/[0.06] text-foreground ring-1 ring-inset ring-foreground/15",
         )}
       >
         <text
           x="8"
-          y="10.8"
+          y={single ? "11.1" : "10.7"}
           textAnchor="middle"
           fill="currentColor"
-          className="font-mono"
-          fontSize="8.25"
-          fontWeight="700"
-          textLength={Array.from(monogramSegmenter.segment(text)).length === 1 ? 6 : 12}
-          lengthAdjust="spacingAndGlyphs"
+          className="font-sans"
+          fontSize={single ? "9.25" : "7.25"}
+          fontWeight="600"
+          letterSpacing={single ? undefined : "0.02em"}
           textRendering="geometricPrecision"
         >
           {text}

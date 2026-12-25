@@ -1,3 +1,4 @@
+import { founderText } from "../team/teamConversation";
 import type { ProviderMentionSkill } from "@compose/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
@@ -1549,10 +1550,11 @@ const UserMessageBody = memo(function UserMessageBody(props: {
   if (props.text.length === 0) {
     return null;
   }
+  const displayText = founderText(props.text);
   // Only the display copy uses context links. The actual prompt keeps its full file references.
-  const secrets = pastedSecretReferenceFiles(props.text);
-  const excluded = secrets.length ? markdownLinkExclusionRanges(props.text) : [];
-  let text = props.text;
+  const secrets = pastedSecretReferenceFiles(displayText);
+  const excluded = secrets.length ? markdownLinkExclusionRanges(displayText) : [];
+  let text = displayText;
   for (let index = secrets.length - 1; index >= 0; index--) {
     const { name, start, end } = secrets[index]!;
     if (excluded.some((range) => range.start <= start && start < range.end)) continue;

@@ -10,7 +10,9 @@ export function draftSendGroup(
   group: ThreadGroup | undefined,
   environmentId: EnvironmentId,
 ): ThreadGroup | undefined {
-  if (!group || !readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
+  if (!group) return undefined;
+  const isTeamGroup = group.id.startsWith("team-") && group.name === "Team";
+  if (!isTeamGroup && !readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
   const copies = readThreadShells().flatMap((thread) =>
     thread.group?.id === group.id ? [thread.group] : [],
   );

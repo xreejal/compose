@@ -176,6 +176,7 @@ import type { ProviderInstanceEntry } from "../../providerInstances";
 import type { SessionPhase } from "../../types";
 import type { DraftSessionState } from "../../composerDraftStore";
 import { draftSendGroup } from "../../lib/draftThreadGroup";
+import type { TeamChatIntegration } from "../team/teamChatIntegration";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import type { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
@@ -334,6 +335,8 @@ interface ComposerSendInput {
   }) => Promise<AtomCommandResult<void, unknown>>;
   /** Links a checked-out pull request to its thread; best effort, failures only logged. */
   readonly linkCheckoutPullRequest: (threadRef: ScopedThreadRef, url: string) => void;
+  /** Optional integration overrides when ChatView is embedded inside the Teams workspace. */
+  readonly team?: TeamChatIntegration | undefined;
 }
 
 /**
@@ -420,6 +423,7 @@ export function useComposerSend(input: ComposerSendInput) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    team,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const handleNewThread = useNewThreadHandler();
@@ -1664,7 +1668,15 @@ export function useComposerSend(input: ComposerSendInput) {
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
-      const sendGroup = draftSendGroup(draftThread?.group, environmentId);
+      const sendGroup = team?.group ?? draftSendGroup(draftThread?.group, environmentId);
+      const sendTitle = isLocalDraftThread && team?.title ? team.title : title;
+      const dispatchedMessageText = team?.transformMessageText
+        ? team.transformMessageText({
+            text: outgoingMessageText,
+            modelSelection: ctxSelectedModelSelection,
+            isFirstMessage: isLocalDraftThread || activeMessageCount === 0,
+          })
+        : outgoingMessageText;
       const bootstrap =
         isLocalDraftThread || prepareWorktree
           ? {
@@ -1672,7 +1684,7 @@ export function useComposerSend(input: ComposerSendInput) {
                 ? {
                     createThread: {
                       projectId: activeProject.id,
-                      title,
+                      title: sendTitle,
                       modelSelection: threadCreateModelSelection,
                       runtimeMode,
                       interactionMode: DEFAULT_INTERACTION_MODE,
@@ -1728,14 +1740,14 @@ export function useComposerSend(input: ComposerSendInput) {
             role: "user",
             attachments: turnAttachmentsResult.value,
             ...withMessageContext({
-              text: outgoingMessageText,
+              text: dispatchedMessageText,
               context: buildOutgoingMessageContext(
                 boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
               ),
             }),
           },
           modelSelection: ctxSelectedModelSelection,
-          titleSeed: title,
+          titleSeed: sendTitle,
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
@@ -1773,6 +1785,9 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        if (isLocalDraftThread && team?.onThreadCreated) {
+          team.onThreadCreated(scopeThreadRef(environmentId, threadIdForSend));
+        }
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,
@@ -1823,7 +1838,7 @@ export function useComposerSend(input: ComposerSendInput) {
           }
         } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
           if (submissionIntent === "background") handleNewThreadInActiveProject();
-          else advanceToNextThread?.();
+          else if (!team?.onThreadCreated) advanceToNextThread?.();
         }
         void recordPromptSent(environmentId);
       }

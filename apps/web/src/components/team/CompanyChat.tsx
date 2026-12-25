@@ -1,11 +1,9 @@
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "../../workspaceTitlebar";
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
-import { create } from "zustand";
+import { lazy, Suspense, useLayoutEffect, useState } from "react";
 import { threadRuntimeIsActive } from "@compose/client-runtime/state/models";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
-  ArrowUp,
   ArrowUpRight,
   BookmarkPlus,
   Check,
@@ -17,47 +15,28 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
-  Square,
   UsersRound,
   X,
 } from "lucide-react";
-import {
-  AuthOrchestrationOperateScope,
-  ProviderInstanceId,
-  type ScopedThreadRef,
-} from "@compose/contracts";
+import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@compose/contracts";
 import {
   scopedProjectKey,
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
 } from "@compose/client-runtime/environment";
-import { squashAtomCommandFailure } from "@compose/client-runtime/state/runtime";
-import { observeResize } from "../../lib/observeResize";
-import { cn, newMessageId, newThreadId } from "../../lib/utils";
+import { cn, newThreadId } from "../../lib/utils";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope } from "../../state/session";
-import {
-  useProjects,
-  useQuietThreadShells,
-  useThreadError,
-  useThreadHistory,
-  useThreadProjection,
-  useThreadStatus,
-  waitForThreadShell,
-} from "../../state/entities";
-import { threadEnvironment } from "../../state/threads";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { useProjects, useQuietThreadShells, useThreadProjection } from "../../state/entities";
 import { openCommandPalette } from "../../commandPaletteBus";
-import ChatMarkdown from "../ChatMarkdown";
+import ChatView from "../ChatView";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-import {
-  recordRecentModelFamilyPick,
-  resolveModelFamilyShortcuts,
-} from "../chat/modelFamilyShortcuts";
+import { recordRecentModelFamilyPick } from "../chat/modelFamilyShortcuts";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { openTeamWindow } from "./CompanyWindows";
+import type { TeamChatIntegration } from "./teamChatIntegration";
 import {
   appendMemoryEntry,
   briefing,
@@ -70,10 +49,9 @@ import {
   type TeamState,
 } from "./teamStore";
 import { useTeamModels } from "./useTeamModels";
-import { chiefConversation, chiefMessage, founderText, type ChatLine } from "./teamConversation";
+import { chiefConversation, chiefMessage } from "./teamConversation";
 
 const TeamWorkspace = lazy(() => import("./TeamWorkspace"));
-const useChatDrafts = create<Record<string, string>>(() => ({}));
 
 type SheetTab = "roles" | "memory" | "views";
 
@@ -85,96 +63,6 @@ function formatUpdatedAt(ts: number | undefined): string | null {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function Transcript({
-  lines,
-  scope,
-  cwd,
-  status,
-}: {
-  lines: readonly ChatLine[];
-  scope: ScopedThreadRef | null;
-  cwd: string | undefined;
-  status: string;
-}) {
-  const gt = useGT();
-  const history = useThreadHistory(scope);
-  const load = useAtomCommand(threadEnvironment.loadEarlierHistory);
-  const viewport = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
-  // oxlint-disable-next-line compose/no-unreasoned-state-sync -- Keeps the chat transcript scrolled to the bottom while following live output.
-  useLayoutEffect(() => {
-    const node = viewport.current;
-    if (!node) return;
-    const scroll = () => {
-      if (follow.current) node.scrollTop = node.scrollHeight;
-    };
-    scroll();
-    return observeResize([node, node.firstElementChild!], scroll);
-  }, []);
-  return (
-    <div
-      className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both"
-      ref={viewport}
-      onScroll={(e) => {
-        const node = e.currentTarget;
-        follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 60;
-      }}
-    >
-      <div
-        role="log"
-        aria-label={gt`Chief of Staff conversation`}
-        className="mx-auto w-full max-w-3xl space-y-6 px-5 py-6"
-      >
-        {scope && history.hasMoreHistory && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={history.loading}
-            onClick={() => {
-              follow.current = false;
-              void load({
-                environmentId: scope.environmentId,
-                input: { threadId: scope.threadId },
-              });
-            }}
-          >
-            {history.loading ? gt`Loading…` : gt`Load earlier messages`}
-          </Button>
-        )}
-        {history.error && <p role="alert">{history.error}</p>}
-        {lines.map((line) =>
-          line.founder ? (
-            <article
-              key={line.id}
-              aria-label={gt`You`}
-              className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-foreground/6 px-4 py-2.5 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]"
-            >
-              {founderText(line.text)}
-            </article>
-          ) : (
-            <article key={line.id} className="min-w-0 [overflow-wrap:anywhere]">
-              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{gt`Chief of Staff`}</h3>
-              <ChatMarkdown
-                text={line.text}
-                cwd={cwd}
-                threadRef={scope ?? undefined}
-                environmentId={scope?.environmentId}
-                isStreaming={line.streaming}
-                streamingId={line.id}
-              />
-            </article>
-          ),
-        )}
-        {status && (
-          <p role="status" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {status}
-          </p>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export default function CompanyChat({
@@ -191,22 +79,12 @@ export default function CompanyChat({
     .filter((p) => !p.isScratch)
     .map((p) => ({ ...p, key: scopedProjectKey(scopeProjectRef(p.environmentId, p.id)) }));
   const shells = useQuietThreadShells(true);
-  const start = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn);
 
-  const [pending, setPending] = useState<{
-    id: string;
-    text: string;
-    threadKey: string;
-    origin: string;
-  } | null>(null);
-  const [sending, setSending] = useState(false);
-  const lock = useRef(false);
-  const [error, setError] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<SheetTab>("roles");
   const [viewsOpen, setViewsOpen] = useState(false);
   const [viewsView, setViewsView] = useState<"org" | "log">("org");
+  const [draftSeq, setDraftSeq] = useState(0);
 
   const project: TeamProject = team.projects.find((p) => p.key === projectKey) ?? {
     key: projectKey,
@@ -223,49 +101,47 @@ export default function CompanyChat({
   );
   const scope = thread ? scopeThreadRef(thread.environmentId, thread.id) : null;
   const projection = useThreadProjection(scope)?.projection;
-  const sync = useThreadStatus(scope);
-  const syncError = useThreadError(scope);
   const lines = chiefConversation(projection);
-  const draftKey = `team:${projectKey}`;
-  const text = useChatDrafts((state) => state[draftKey] ?? "");
-  function writeDraft(value: string) {
-    useChatDrafts.setState({ [draftKey]: value });
-  }
 
-  const {
-    environmentId,
-    instanceEntries,
-    modelOptionsByInstance,
-    catalog,
-    chosen,
-    chief,
-    defaults,
-    unavailable,
-  } = useTeamModels(team, source);
-
-  const slashMatch = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(text);
-  const familyShortcuts = slashMatch
-    ? resolveModelFamilyShortcuts({
-        instanceEntries,
-        modelOptionsByInstance,
-      }).filter((item) => item.family.startsWith((slashMatch[1] ?? "").toLowerCase()))
-    : [];
+  const { environmentId, instanceEntries, modelOptionsByInstance, chosen, chief } = useTeamModels(
+    team,
+    source,
+  );
 
   const needsInput =
     thread?.hasPendingApprovals ||
     thread?.hasPendingUserInput ||
     thread?.pendingSubagentRequest != null;
   const running = threadRuntimeIsActive(thread?.runtime) || thread?.latestRun?.status === "running";
-  const failed = thread?.runtime?.status === "failed" || thread?.latestRun?.status === "failed";
   const canSend = useEnvironmentScope(source?.environmentId ?? null, AuthOrchestrationOperateScope);
-  const disabled =
-    !canSend ||
-    !source ||
-    !chief ||
-    unavailable.length > 0 ||
-    !!needsInput ||
-    !!(threadKey && (!thread || sync !== "live")) ||
-    sending;
+
+  const draftId = source
+    ? DraftId.make(`team:${source.environmentId}:${source.id}:${draftSeq}`)
+    : null;
+  const teamGroup = source ? { id: `team-${source.id}`, name: "Team" } : undefined;
+  const draftThreadId = useComposerDraftStore((store) =>
+    draftId ? (store.getDraftSession(draftId)?.threadId ?? null) : null,
+  );
+
+  // oxlint-disable-next-line compose/no-unreasoned-state-sync -- Ensures the isolated Team draft exists in composerDraftStore before ChatView mounts it.
+  useLayoutEffect(() => {
+    if (!source || !draftId || !teamGroup || scope) return;
+    const store = useComposerDraftStore.getState();
+    const existing = store.getDraftSession(draftId);
+    if (!existing) {
+      const projectRef = scopeProjectRef(source.environmentId, source.id);
+      store.setLogicalProjectDraftThreadId(projectKey, projectRef, draftId, {
+        threadId: newThreadId(),
+        group: teamGroup,
+      });
+    }
+    if (chief?.selection) {
+      const draft = store.getComposerDraft(draftId);
+      if (!draft?.activeProvider) {
+        store.setModelSelection(draftId, chief.selection);
+      }
+    }
+  }, [source, draftId, teamGroup, scope, projectKey, chief?.selection]);
 
   const handledSet = new Set(project.handledProposals ?? []);
   const latestProposals = (() => {
@@ -284,7 +160,6 @@ export default function CompanyChat({
   })();
 
   function updateTeam(change: (current: TeamState) => TeamState) {
-    setError("");
     save(change);
   }
 
@@ -329,134 +204,41 @@ export default function CompanyChat({
     }));
   }
 
-  function applyFamilyShortcut(family: {
-    instanceId: ProviderInstanceId;
-    model: string;
-    modelDisplayName: string;
-  }) {
-    recordRecentModelFamilyPick({
-      instanceId: family.instanceId,
-      model: family.model,
-      name: family.modelDisplayName,
-    });
-    updateTeam((current) => ({
-      ...current,
-      models: {
-        ...current.models,
-        chief: { instanceId: family.instanceId, model: family.model },
-      },
-    }));
-    if (slashMatch) {
-      const startIndex = slashMatch.index + (slashMatch[0].startsWith("/") ? 0 : 1);
-      writeDraft(text.slice(0, startIndex).trimEnd());
-    }
-  }
-
   function startFreshKeepMemory() {
     updateProject((p) => {
       const { threadKey: _old, ...rest } = p;
       const history = threadKey ? [...new Set([...(p.history ?? []), threadKey])] : p.history;
       return { ...rest, fresh: true, ...(history ? { history } : {}) };
     });
-    writeDraft("");
-    setPending(null);
+    setDraftSeq((n) => n + 1);
   }
-
-  async function send() {
-    if (disabled || lock.current || !source || !chief || !text.trim()) return;
-    lock.current = true;
-    setSending(true);
-    setError("");
-    try {
-      const envId = source.environmentId;
-      const threadId = thread?.id ?? newThreadId();
-      const ref = scopeThreadRef(envId, threadId);
-      const nextThreadKey = scopedThreadKey(ref);
-      const runtimeMode = thread?.runtimeMode ?? defaults.defaultRuntimeMode;
-      const modelSelection = chief.selection;
-      const createdAt = new Date().toISOString();
-      const context = briefing(
-        { ...team, models: teamAssignments(team, modelSelection) },
-        project,
-        source.title,
-      );
-      const messageId = newMessageId();
-      setPending({ id: messageId, text: text.trim(), threadKey: nextThreadKey, origin: draftKey });
-      const result = await start({
-        environmentId: envId,
-        input: {
-          threadId,
-          createdAt,
-          modelSelection,
-          runtimeMode,
-          interactionMode: thread?.interactionMode ?? "default",
-          message: {
-            messageId,
-            role: "user",
-            attachments: [],
-            text: chiefMessage(lines, context, text.trim()),
-          },
-          ...(thread
-            ? {}
-            : {
-                bootstrap: {
-                  createThread: {
-                    projectId: source.id,
-                    title: gt`${{ title: source.title }} · Team`,
-                    createdAt,
-                    modelSelection,
-                    runtimeMode,
-                    interactionMode: "default",
-                    branch: null,
-                    worktreePath: null,
-                    group: { id: `team-${source.id}`, name: "Team" },
-                  },
-                },
-              }),
-        },
-      });
-      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-      if (useChatDrafts.getState()[draftKey] === text) writeDraft("");
-      if (!thread) {
-        updateProject((p) => ({ ...p, fresh: false, threadKey: nextThreadKey }));
-        if (!(await waitForThreadShell(ref))) {
-          setError(gt`Message sent. Still waiting for the conversation to sync.`);
-        }
-      }
-    } catch (reason) {
-      setPending(null);
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      lock.current = false;
-      setSending(false);
-    }
-  }
-
-  const optimistic =
-    pending &&
-    (pending.threadKey === threadKey || (sending && pending.origin === draftKey)) &&
-    !lines.some((l) => l.id === pending.id);
-  if (pending && pending.threadKey === threadKey && !optimistic && !sending) setPending(null);
-
-  const status = sending
-    ? gt`Sending…`
-    : (syncError?.message ??
-      (threadKey && (!thread || sync === "deleted")
-        ? gt`Conversation unavailable. Start fresh to keep this project’s memory.`
-        : threadKey && sync !== "live"
-          ? gt`Loading conversation…`
-          : needsInput
-            ? gt`Your team needs a response.`
-            : running
-              ? gt`Chief of Staff is working…`
-              : failed
-                ? thread?.runtime?.lastError || gt`The last run failed. Open full chat for details.`
-                : optimistic
-                  ? gt`Starting…`
-                  : ""));
 
   const updatedLabel = formatUpdatedAt(project.memoryUpdatedAt);
   const projectLabel = source?.title ?? gt`Unavailable project`;
+
+  const teamIntegration: TeamChatIntegration | undefined = source
+    ? {
+        hideHeader: true,
+        ...(teamGroup ? { group: teamGroup } : {}),
+        title: gt`${{ title: source.title }} · Team`,
+        transformMessageText: ({ text, modelSelection, isFirstMessage }) => {
+          const context = briefing(
+            { ...team, models: teamAssignments(team, modelSelection) },
+            project,
+            source.title,
+          );
+          return chiefMessage(isFirstMessage ? [] : lines, context, text);
+        },
+        onThreadCreated: (ref: ScopedThreadRef) => {
+          const nextThreadKey = scopedThreadKey(ref);
+          updateProject((p) => ({ ...p, fresh: false, threadKey: nextThreadKey }));
+        },
+        emptyState: {
+          title: projectLabel,
+          subtitle: gt`One team with isolated persistent memory for this project only.`,
+        },
+      }
+    : undefined;
 
   return (
     <main className="flex h-dvh min-h-0 min-w-0 flex-1 flex-col text-sm">
@@ -520,7 +302,7 @@ export default function CompanyChat({
             <Button
               size="sm"
               variant="ghost"
-              disabled={sending}
+              disabled={!canSend}
               title={gt`Start a fresh chat while keeping this project’s memory`}
               onClick={startFreshKeepMemory}
             >
@@ -570,225 +352,78 @@ export default function CompanyChat({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {threadKey || optimistic ? (
-            <Transcript
-              key={threadKey || "optimistic"}
-              lines={
-                optimistic && pending
-                  ? [...lines, { ...pending, founder: true, streaming: false }]
-                  : lines
-              }
-              scope={scope}
-              cwd={thread?.worktreePath ?? source?.workspaceRoot}
-              status={status}
-            />
-          ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-auto scrollbar-gutter-both px-5">
-              <div className="m-auto w-full max-w-lg space-y-2.5 py-6 text-center">
-                <h1 className="text-xl font-medium tracking-tight text-foreground">
-                  {projectLabel}
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  {gt`One team with isolated persistent memory for this project only.`}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {source ? (
-            <footer className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-4 pb-5">
-              {latestProposals.length > 0 && (
-                <section
-                  aria-label={gt`Suggested memory`}
-                  className="rounded-xl border border-border/75 bg-card/65 px-3.5 py-2.5"
-                >
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-2xs font-medium text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5">
-                      <BookmarkPlus className="size-3.5" aria-hidden />
-                      {gt`Save to ${projectLabel} memory?`}
-                    </span>
-                    <button
-                      type="button"
-                      className="cursor-pointer hover:text-foreground"
-                      onClick={() => {
-                        setSheetTab("memory");
-                        setSheetOpen(true);
-                      }}
-                    >
-                      {gt`Edit memory`}
-                    </button>
-                  </div>
-                  <div className="space-y-1.5">
-                    {latestProposals.map((proposal) => (
-                      <div key={proposal} className="flex items-start gap-2 text-xs">
-                        <span className="min-w-0 flex-1 text-foreground">{proposal}</span>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => approveProposal(proposal)}
-                        >
-                          <Check className="size-3" />
-                          {gt`Save`}
-                        </Button>
-                        <Button
-                          size="icon-xs"
-                          variant="ghost"
-                          aria-label={gt`Dismiss suggestion`}
-                          onClick={() => dismissProposal(proposal)}
-                        >
-                          <X className="size-3" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {error && (
-                <p role="alert" className="text-xs text-destructive">
-                  {error}
-                </p>
-              )}
-              {!canSend ? (
-                <p role="status" className="text-xs text-muted-foreground">
-                  {gt`You have read-only access to this project.`}
-                </p>
-              ) : !catalog.length ? (
-                <p role="status" className="text-xs text-muted-foreground">
-                  <Link className="underline" to="/settings/providers">
-                    {gt`Connect a model provider`}
-                  </Link>
-                </p>
-              ) : unavailable.length ? (
-                <p role="alert" className="text-xs text-warning-foreground">
-                  {gt`Unavailable models`} · {unavailable.map((role) => roles[role]).join(", ")}{" "}
-                  <button
-                    type="button"
-                    className="cursor-pointer underline"
-                    onClick={() => {
-                      setSheetTab("roles");
-                      setSheetOpen(true);
-                    }}
-                  >
-                    {gt`Open team sheet`}
-                  </button>
-                </p>
-              ) : null}
-
-              {familyShortcuts.length > 0 && (
-                <div
-                  role="listbox"
-                  aria-label={gt`Model shortcuts`}
-                  className="flex flex-wrap gap-1 rounded-xl border border-border/75 bg-popover p-1.5 shadow-md"
-                >
-                  {familyShortcuts.slice(0, 6).map((item) => (
-                    <button
-                      key={item.family}
-                      type="button"
-                      role="option"
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-foreground hover:bg-foreground/8"
-                      onClick={() => applyFamilyShortcut(item)}
-                    >
-                      <span className="font-mono text-2xs text-muted-foreground">{item.label}</span>
-                      <span>{item.modelDisplayName}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <form
-                className="space-y-2 rounded-2xl border border-border/80 bg-card p-3 focus-within:border-foreground/25"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void send();
+      {latestProposals.length > 0 && (
+        <section
+          aria-label={gt`Suggested memory`}
+          className="shrink-0 border-b border-border/60 bg-card/60 px-4 py-2"
+        >
+          <div className="mx-auto flex max-w-(--chat-content-max-width) flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2 text-2xs font-medium text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <BookmarkPlus className="size-3.5" aria-hidden />
+                {gt`Save to ${projectLabel} memory?`}
+              </span>
+              <button
+                type="button"
+                className="cursor-pointer hover:text-foreground"
+                onClick={() => {
+                  setSheetTab("memory");
+                  setSheetOpen(true);
                 }}
               >
-                <textarea
-                  className="block max-h-40 min-h-14 w-full resize-none bg-transparent px-1 py-1 text-sm outline-none placeholder:text-muted-foreground/70 [field-sizing:content]"
-                  rows={2}
-                  aria-label={gt`Message Chief of Staff`}
-                  placeholder={gt`Start composing for ${projectLabel}, or type /astra…`}
-                  value={text}
-                  readOnly={sending}
-                  onChange={(e) => writeDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.nativeEvent.isComposing) return;
-                    if (e.key === "Tab" && familyShortcuts.length > 0) {
-                      e.preventDefault();
-                      applyFamilyShortcut(familyShortcuts[0]!);
-                      return;
-                    }
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      void send();
-                    }
-                  }}
-                />
-                <div className="flex items-center justify-between gap-3">
-                  {instanceEntries.length > 0 ? (
-                    <ProviderModelPicker
-                      environmentId={environmentId}
-                      activeInstanceId={
-                        chief?.selection.instanceId ?? instanceEntries[0]!.instanceId
-                      }
-                      model={chief?.selection.model ?? ""}
-                      lockedProvider={null}
-                      instanceEntries={instanceEntries}
-                      modelOptionsByInstance={modelOptionsByInstance}
-                      disabled={sending}
-                      triggerAriaLabel={gt`Chief of Staff model`}
-                      {...(chief ? {} : { triggerLabel: gt`Choose model…` })}
-                      onInstanceModelChange={(instanceId, model) => {
-                        recordRecentModelFamilyPick({ instanceId, model });
-                        updateTeam((current) => ({
-                          ...current,
-                          models: { ...current.models, chief: { instanceId, model } },
-                        }));
-                      }}
-                    />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">{gt`No providers ready`}</span>
-                  )}
-                  {running && thread && !text.trim() ? (
-                    <Button
-                      type="button"
-                      size="icon"
-                      aria-label={gt`Stop`}
-                      disabled={!canSend || sending}
-                      onClick={() =>
-                        void interrupt({
-                          environmentId: thread.environmentId,
-                          input: {
-                            threadId: thread.id,
-                            ...(thread.runtime?.activeRunId
-                              ? { runId: thread.runtime.activeRunId }
-                              : {}),
-                          },
-                        })
-                      }
-                    >
-                      <Square />
-                    </Button>
-                  ) : (
-                    <Button
-                      type="submit"
-                      size="icon"
-                      disabled={disabled || !text.trim()}
-                      aria-label={gt`Send`}
-                      title={gt`Send`}
-                    >
-                      <ArrowUp />
-                    </Button>
-                  )}
+                {gt`Edit memory`}
+              </button>
+            </div>
+            <div className="space-y-1">
+              {latestProposals.map((proposal) => (
+                <div key={proposal} className="flex items-start gap-2 text-xs">
+                  <span className="min-w-0 flex-1 text-foreground">{proposal}</span>
+                  <Button size="xs" variant="outline" onClick={() => approveProposal(proposal)}>
+                    <Check className="size-3" />
+                    {gt`Save`}
+                  </Button>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Dismiss suggestion`}
+                    onClick={() => dismissProposal(proposal)}
+                  >
+                    <X className="size-3" />
+                  </Button>
                 </div>
-              </form>
-            </footer>
-          ) : null}
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {scope && teamIntegration ? (
+            <ChatView
+              key={threadKey}
+              environmentId={scope.environmentId}
+              threadId={scope.threadId}
+              routeKind="server"
+              team={teamIntegration}
+            />
+          ) : source && draftId && draftThreadId && teamIntegration ? (
+            <ChatView
+              key={draftId}
+              environmentId={source.environmentId}
+              threadId={draftThreadId}
+              routeKind="draft"
+              draftId={draftId}
+              team={teamIntegration}
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-5 text-center">
+              <p className="text-sm text-muted-foreground">{gt`Unavailable project`}</p>
+            </div>
+          )}
         </div>
 
-        {/* Concept A: slim 3-tab slide-over Team sheet (Roles · Memory · Views) */}
+        {/* Slim 3-tab slide-over Team sheet (Roles · Memory · Views) */}
         {sheetOpen && (
           <aside
             aria-label={gt`Team sheet`}
@@ -894,6 +529,11 @@ export default function CompanyChat({
                                   [roleKey]: { instanceId, model },
                                 },
                               }));
+                              if (roleKey === "chief" && draftId && !scope) {
+                                useComposerDraftStore
+                                  .getState()
+                                  .setModelSelection(draftId, { instanceId, model });
+                              }
                             }}
                           />
                         ) : (
