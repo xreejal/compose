@@ -286,7 +286,10 @@ function GuestLinksRow() {
         <T>
           Guests can watch a thread live in a browser and send messages you approve. Needs Compose
           Connect: sign in and link this machine in{" "}
-          <Link to="/settings/access" className="underline underline-offset-2">
+          <Link
+            to="/settings/access"
+            className="text-foreground underline underline-offset-2 hover:text-foreground/80"
+          >
             Sharing & access
           </Link>
           . Turning it off stops every guest link.

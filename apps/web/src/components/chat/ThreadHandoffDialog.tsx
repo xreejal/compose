@@ -129,7 +129,7 @@ function ThreadHandoffDialog({
               {gt`This machine has no linked machines.`}{" "}
               <Link
                 to="/settings/connections"
-                className="underline"
+                className="text-foreground underline hover:text-foreground/80"
                 onClick={() => {
                   if (view !== window) void window.desktopBridge?.revealWindow();
                   onClose();

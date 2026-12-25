@@ -36,7 +36,12 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let app = tauri::Builder::default()
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+            if matches!(
+                event,
+                tauri::WindowEvent::Resized(_)
+                    | tauri::WindowEvent::ScaleFactorChanged { .. }
+                    | tauri::WindowEvent::Focused(true)
+            ) {
                 let fs = window.is_fullscreen().unwrap_or(false);
                 if let Some(webview) = window.get_webview_window(window.label()) {
                     let _ = webview.eval(format!(

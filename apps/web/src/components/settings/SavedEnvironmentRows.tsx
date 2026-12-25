@@ -756,7 +756,7 @@ function ConfiguredCloudLinkRow({
           href={connectReachabilityHelpUrl(reachability.cause)}
           target="_blank"
           rel="noreferrer"
-          className="underline underline-offset-2"
+          className="text-foreground underline underline-offset-2 hover:text-foreground/80"
         >
           <T>More info</T>
         </a>

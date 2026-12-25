@@ -1418,7 +1418,10 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
       {cloudLink.data.holdWebhooksWhileOffline
         ? gt`Held for up to 24 hours while this environment is offline. `
         : gt`Forwarded live. Requests fail while this environment is offline. `}
-      <Link to="/settings/access" className="underline underline-offset-2">
+      <Link
+        to="/settings/access"
+        className="text-foreground underline underline-offset-2 hover:text-foreground/80"
+      >
         <T>Change in Sharing & access</T>
       </Link>
     </p>

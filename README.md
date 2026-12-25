@@ -52,7 +52,7 @@ pnpm install --frozen-lockfile
 Building the macOS installer requires Swift and Python 3 with venv. The packaging script installs dmgbuild in a temporary virtual environment.
 
 ```sh
-./scripts/package-compose-mac.sh arm64 0.1.2
+./scripts/package-compose-mac.sh arm64 0.1.3
 ```
 
 See [RUST.md](./RUST.md) for manual two-terminal debugging and architecture notes.
