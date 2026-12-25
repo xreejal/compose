@@ -330,24 +330,29 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 }
               />
 
-              {/* Shown only when no section above has content, so an emptied card can be refilled. */}
-              <div className="p-1 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
-                <ThreadDetailsControl
-                  size="xs"
-                  variant="ghost"
-                  part="empty"
-                  panel
-                  onClick={(event) => {
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    setMenuPosition({ x: rect.left, y: rect.bottom });
-                  }}
-                >
-                  <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
-                  <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                    <T>Choose what to show</T>
-                  </span>
-                </ThreadDetailsControl>
-              </div>
+              {/* Shown only inside an active thread when no section above has content, so an emptied card can be refilled. */}
+              {props.isServerThread ? (
+                <div className="p-1 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">
+                  <ThreadDetailsControl
+                    size="xs"
+                    variant="ghost"
+                    part="empty"
+                    panel
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      setMenuPosition({ x: rect.left, y: rect.bottom });
+                    }}
+                  >
+                    <SlidersHorizontalIcon
+                      className={THREAD_DETAILS_PANEL_ICON_CLASS}
+                      aria-hidden
+                    />
+                    <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+                      <T>Choose what to show</T>
+                    </span>
+                  </ThreadDetailsControl>
+                </div>
+              ) : null}
             </div>
 
             <Menu

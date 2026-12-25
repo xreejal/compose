@@ -27,7 +27,7 @@ export function ThreadDetailsItemsMenuItems() {
           <T>Show in thread details</T>
         </MenuGroupLabel>
         {THREAD_DETAILS_ITEMS.filter(
-          ({ id }) => !["environment", "workspace", "openIn"].includes(id),
+          ({ id }) => !["environment", "workspace", "openIn", "scripts"].includes(id),
         ).map((item) => (
           <MenuCheckboxItem
             key={item.id}

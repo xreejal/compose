@@ -5,6 +5,7 @@ mod local;
 #[cfg(all(not(debug_assertions), target_os = "macos"))]
 mod bundled;
 use std::error::Error;
+use tauri::Manager;
 
 fn run() -> Result<(), Box<dyn Error>> {
     let profile_dir = compose_engine::prepare_profile()?;
@@ -33,7 +34,18 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let _ = (&profile_dir, external_server);
 
-    let app = tauri::Builder::default().build(context)?;
+    let app = tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                let fs = window.is_fullscreen().unwrap_or(false);
+                if let Some(webview) = window.get_webview_window(window.label()) {
+                    let _ = webview.eval(format!(
+                        "window.__COMPOSE_FULLSCREEN__={fs};window.dispatchEvent(new Event('compose:fullscreenchange'));"
+                    ));
+                }
+            }
+        })
+        .build(context)?;
     app.run(move |_app, _event| {
         #[cfg(target_os = "macos")]
         if matches!(_event, tauri::RunEvent::Exit) {

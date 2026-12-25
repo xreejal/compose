@@ -91,7 +91,11 @@ function macosDesktopBridge() {
 function subscribeToWindowFullscreen(onChange: () => void): () => void {
   if ("__TAURI_INTERNALS__" in window) {
     window.addEventListener("resize", onChange);
-    return () => window.removeEventListener("resize", onChange);
+    window.addEventListener("compose:fullscreenchange", onChange);
+    return () => {
+      window.removeEventListener("resize", onChange);
+      window.removeEventListener("compose:fullscreenchange", onChange);
+    };
   }
   const bridge = macosDesktopBridge();
   if (
@@ -113,10 +117,15 @@ function subscribeToWindowFullscreen(onChange: () => void): () => void {
 }
 
 function readWindowFullscreen(): boolean {
-  if ("__TAURI_INTERNALS__" in window)
+  if ("__TAURI_INTERNALS__" in window) {
+    const reported = (window as { __COMPOSE_FULLSCREEN__?: boolean }).__COMPOSE_FULLSCREEN__;
+    if (typeof reported === "boolean") return reported;
+    // Fallback before the first native resize event: compare against availHeight for notched Macs.
     return (
-      window.outerHeight >= window.screen.height - 1 && window.outerWidth >= window.screen.width - 1
+      window.outerWidth >= window.screen.width - 1 &&
+      window.outerHeight >= window.screen.availHeight - 1
     );
+  }
   if (windowFullscreenSnapshot === null) {
     const getWindowFullscreenState = macosDesktopBridge()?.getWindowFullscreenState;
     windowFullscreenSnapshot =
