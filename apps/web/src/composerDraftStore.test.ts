@@ -1513,6 +1513,25 @@ describe("composerDraftStore draft promotion", () => {
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("typed during setup");
   });
 
+  it("keeps prompt and model edits from the outgoing draft view after promotion", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setPrompt(draftId, "before");
+    store.markDraftThreadPromoting(draftId, threadRef);
+    store.finalizePromotedDraftThread(draftId);
+
+    const pick = modelSelection(CODEX_DRIVER, "gpt-5");
+    store.setModelSelection(draftId, pick, { explicit: true });
+    store.setPrompt(draftId, "after");
+
+    expect(store.getComposerDraft(threadRef)).toMatchObject({
+      prompt: "after",
+      modelSelectionExplicit: true,
+      modelSelectionByProvider: { [pick.instanceId]: pick },
+    });
+    expect(useComposerDraftStore.getState().draftsByThreadKey[draftId]).toBeUndefined();
+  });
+
   it("holds a background submission on its draft until the send settles", async () => {
     const h = draftPromotionHarness();
     const store = useComposerDraftStore.getState();

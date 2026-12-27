@@ -1767,6 +1767,17 @@ function resolveComposerThreadId(
   );
 }
 
+// The outgoing editor can still emit changes between promotion and the route commit.
+// Only redirect edits, so cleanup of the old draft cannot clear the live thread.
+function resolveComposerEditKey(
+  state: ComposerDraftStoreState,
+  target: ComposerThreadTarget,
+): string | null {
+  const live =
+    typeof target === "string" ? (state.promotedDraftRedirects[target] ?? target) : target;
+  return resolveComposerDraftKey(state, live);
+}
+
 function getComposerDraftState(
   state: Pick<ComposerDraftStoreState, "draftsByThreadKey" | "draftThreadsByThreadKey">,
   target: ComposerThreadTarget,
@@ -3539,7 +3550,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
         },
         setPrompt: (threadRef, prompt) => {
           const current = get();
-          const threadKey = resolveComposerDraftKey(current, threadRef);
+          const threadKey = resolveComposerEditKey(current, threadRef);
           if (!threadKey || (current.draftsByThreadKey[threadKey]?.prompt ?? "") === prompt) {
             return;
           }
@@ -3594,7 +3605,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           });
         },
         setModelSelection: (threadRef, modelSelection, opts) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
+          const threadKey = resolveComposerEditKey(get(), threadRef) ?? "";
           if (threadKey.length === 0) {
             return;
           }
