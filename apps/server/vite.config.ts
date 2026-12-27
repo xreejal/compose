@@ -1,4 +1,6 @@
 import "vite-plus/test/config";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Embed the canonical Markdown skill in the packaged server.
+import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
@@ -149,6 +151,12 @@ export default mergeConfig(
         js: "#!/usr/bin/env node\n",
       },
       define: {
+        __COMPOSE_LEARNING_SKILL__: JSON.stringify(
+          NodeFS.readFileSync(
+            NodePath.join(import.meta.dirname, "../../skills/learn/SKILL.md"),
+            "utf8",
+          ),
+        ),
         __COMPOSE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __COMPOSE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
         __COMPOSE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.COMPOSE_RELAY_URL?.trim() ?? ""),

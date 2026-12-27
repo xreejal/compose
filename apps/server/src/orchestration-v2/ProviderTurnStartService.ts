@@ -96,6 +96,7 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@compose/provider-core/server/ProviderAdapter";
 import * as IdAllocator from "@compose/provider-core/server/IdAllocator";
+import { learningInstructions, learningPolicy } from "./learningMode.ts";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -1486,7 +1487,13 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      const learning =
+        providerMessage.context?.learningMode === true && !isSlashCommandMessage(providerMessage);
+      const resolvedRuntimePolicy = learningPolicy(
+        learning,
+        providerThread.driver,
+        resolvedPolicy.success,
+      );
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -1959,6 +1966,7 @@ export const layer: Layer.Layer<
             compactionMessageIds: compactionMessageIds(),
           });
       const turnContext = [
+        learningInstructions(learning),
         !compactionMessageIds().has(run.userMessageId) &&
         previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
           ? SERVER_FAILURE_INTERRUPT_NOTE

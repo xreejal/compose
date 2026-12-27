@@ -97,3 +97,67 @@ it("keeps Codex while it is still being checked", async () => {
 
   await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
 });
+
+it("activates learning locally, exits, and sends only the topic with mentor context", async () => {
+  await using _app = await openBootstrapThread(CODEX_PROVIDER);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  const exit = page.getByRole("button", { name: "Exit learning mode" });
+  await userEvent.click(editor);
+  await userEvent.keyboard("/learn{Enter}");
+  await expect.element(exit).toBeVisible();
+  await expect.element(page.getByText("Learning mode", { exact: true })).toBeVisible();
+  await userEvent.click(editor);
+  await userEvent.keyboard("/learn off{Enter}");
+  await expect.element(exit).not.toBeInTheDocument();
+  expect(dispatchedCommands().some((command) => command.type === "message.dispatch")).toBe(false);
+  await userEvent.click(editor);
+  await userEvent.keyboard("/learn Explain the harness{Enter}");
+  await expect.element(exit).toBeVisible();
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: "Explain the harness",
+        context: expect.objectContaining({ learningMode: true }),
+      }),
+    ),
+  );
+  await userEvent.click(exit);
+  await expect.element(exit).not.toBeInTheDocument();
+});
+
+it("keeps learning on for a normal follow-up after repeated activation", async () => {
+  await using _app = await openBootstrapThread(CODEX_PROVIDER);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  const exit = page.getByRole("button", { name: "Exit learning mode" });
+  for (let i = 0; i < 2; i++) {
+    await userEvent.click(editor);
+    await userEvent.keyboard("/learn{Enter}");
+    await expect.element(exit).toBeVisible();
+  }
+  await userEvent.click(editor);
+  await userEvent.keyboard("What runs first?{Enter}");
+  const sent = () => dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  await vi.waitFor(() => expect(sent()[0]?.context?.learningMode).toBe(true));
+  await userEvent.click(exit);
+  await expect.element(exit).not.toBeInTheDocument();
+});
+
+// The fake environment acknowledges a send without publishing a settled run.
+it("sends ordinary text without mentor context after exit", async () => {
+  await using _app = await openBootstrapThread(CODEX_PROVIDER);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  const exit = page.getByRole("button", { name: "Exit learning mode" });
+  await userEvent.click(editor);
+  await userEvent.keyboard("/learn{Enter}");
+  await userEvent.click(exit);
+  await userEvent.click(editor);
+  await userEvent.keyboard("Mention /learn here{Enter}");
+  const sent = () => dispatchedCommands().find((command) => command.type === "message.dispatch");
+  await vi.waitFor(() => expect(sent()?.text).toBe("Mention /learn here"));
+  expect(sent()?.context?.learningMode).toBeUndefined();
+  await expect.element(exit).not.toBeInTheDocument();
+});

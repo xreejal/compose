@@ -1865,11 +1865,20 @@ export default function ChatView(props: ChatViewProps) {
   const isCompacting =
     (isSendBusy || phase === "connecting" || phase === "running") &&
     (compactionRunning || compactCommandIsActive);
-  const canSteer = threadCanSteer(serverProjection, {
-    compactCommandIsActive,
-    compactionRunning,
-    activeRunId: activeRuntime?.activeRunId,
-  });
+  // After exit, a normal follow-up must wait for the mentor turn to finish.
+  const activeLearningTurn = serverVisibleTurnItems.some(
+    ({ item }) =>
+      item.type === "user_message" &&
+      item.runId === activeRuntime?.activeRunId &&
+      item.context?.learningMode === true,
+  );
+  const canSteer =
+    !activeLearningTurn &&
+    threadCanSteer(serverProjection, {
+      compactCommandIsActive,
+      compactionRunning,
+      activeRunId: activeRuntime?.activeRunId,
+    });
   const isWorking = deriveTimelineWorking({
     phase,
     isSendBusy,

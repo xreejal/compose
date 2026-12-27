@@ -398,6 +398,7 @@ import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
+import { parseLearningCommand, useLearningMode, setLearningMode } from "./learningMode";
 import { useFreshSessionArmed } from "./freshSessionArms";
 
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
@@ -2643,7 +2644,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return;
       }
-      if (item.command === "clear" || item.command === "fork") {
+      if (item.command === "clear" || item.command === "fork" || item.command === "learn") {
         const clearCommand = () => {
           if (
             !composerMountedRef.current ||
@@ -2656,7 +2657,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           return applied;
         };
         if (item.command === "fork") void props.onForkLatest?.(clearCommand);
-        else if (clearCommand()) props.onFreshSession?.();
+        else if (item.command === "learn") {
+          if (
+            !isEditingQueuedMessage &&
+            !activePendingProgress &&
+            !isComposerApprovalState &&
+            clearCommand()
+          )
+            setLearningMode(scopedThreadKey(routeThreadRef), true);
+        } else if (clearCommand()) props.onFreshSession?.();
         return;
       }
       if (item.command === "side" || item.command === "btw") {
@@ -3182,11 +3191,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadRuns,
   );
   // After /clear the next message starts a fresh session that cannot see what the suggestion refers to.
+  const learning = useLearningMode(scopedThreadKey(routeThreadRef));
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
   // Offered only where the default placeholder would show, so it never hides a pending question.
   const offeredPromptSuggestion =
     phase !== "running" &&
     !isSendBusy &&
+    !learning &&
     !freshSessionArmed &&
     !voiceInputActive &&
     composerContextRecords.size === 0 &&
@@ -3434,7 +3445,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     codexFeedbackOffered &&
     holdsNoAttachedContext &&
     parseCodexFeedbackCommand(composerSendState.trimmedPrompt) !== null;
-  const draftRunsLocally = commandRunsLocally || feedbackRunsLocally;
+  const draftRunsLocally =
+    commandRunsLocally ||
+    feedbackRunsLocally ||
+    (!isEditingQueuedMessage &&
+      !activePendingProgress &&
+      !isComposerApprovalState &&
+      parseLearningCommand(prompt)?.topic === "");
   const replyBannerItems: readonly ComposerBannerStackItem[] = replyTo
     ? [
         {
@@ -4967,11 +4984,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             className={cn(
               "rounded-2xl transition-[background-color] duration-200",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
+              learning && "ring-1 ring-inset ring-primary/60 bg-primary/5",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
               composerProviderState.composerSurfaceClassName,
             )}
           >
+            {learning && (
+              <div className="flex items-center gap-2 px-4 pt-2 text-xs text-primary">
+                <span role="status">{gt`Learning mode`}</span>
+                <button
+                  type="button"
+                  className="rounded px-1 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset"
+                  aria-label={gt`Exit learning mode`}
+                  onClick={() => setLearningMode(scopedThreadKey(routeThreadRef), false)}
+                >{gt`Exit`}</button>
+              </div>
+            )}
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button
@@ -5200,7 +5229,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             ? gt`Choose a project above to start a thread`
                             : showProviderUnavailable
                               ? gt`Enable a provider in Settings to send a message`
-                              : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                              : learning
+                                ? gt`What are you trying to understand?`
+                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

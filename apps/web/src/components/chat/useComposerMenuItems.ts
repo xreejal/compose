@@ -290,6 +290,15 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
+        {
+          id: "slash:learn",
+          type: "slash-command",
+          command: "learn",
+          label: "/learn",
+          description: messages(
+            msg("Start learning mode with an optional topic. Use /learn off to exit."),
+          ),
+        },
         ...(sideChatAvailable
           ? ([
               {
@@ -364,6 +373,7 @@ export function useComposerMenuItems({
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
+          item.command.name !== "learn" &&
           item.command.name !== "fork" &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
