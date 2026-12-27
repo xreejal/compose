@@ -218,7 +218,8 @@ function PreviewPanelShellFrame(
     >
       {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
-          instead of sliding the tab bar under the title bar controls. The width
+          instead of sliding the tab bar under the title bar controls. While open,
+          use the actual panel width so the content stays flush with the divider. The closed width
           is passed through explicitly because the property does not inherit. */}
       <div
         className={cn(
@@ -234,7 +235,7 @@ function PreviewPanelShellFrame(
           )}
           style={
             collapsible && !maximized
-              ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
+              ? { width: open ? "100%" : `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
               : undefined
           }
         >

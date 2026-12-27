@@ -89,6 +89,12 @@ describe("PreviewPanelShell resize", () => {
       });
       expect(inheritedWidth()).toBe(before);
 
+      // A layout constraint can make the panel wider than its saved drag width.
+      host.style.minWidth = "600px";
+      expect(content.getBoundingClientRect().left).toBe(host.getBoundingClientRect().left + 1);
+      expect(content.getBoundingClientRect().right).toBe(host.getBoundingClientRect().right);
+      host.style.removeProperty("min-width");
+
       await act(() => {
         handle.dispatchEvent(new PointerEvent("pointerup", { ...pointer, clientX: 460 }));
       });
