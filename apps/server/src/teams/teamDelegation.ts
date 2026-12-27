@@ -1,12 +1,35 @@
 import type { OrchestratorMcpTarget, ProviderInstanceId, ServerProvider } from "@compose/contracts";
 
-export const TEAM_ROLE_LABELS = {
-  chief: "Chief of Staff",
-  productManager: "Product Manager",
-  product: "Product specialists",
-  sweManager: "SWE Manager",
-  engineering: "Engineering & testing",
-} as const;
+import { TEAM_ROLE_LABELS, type OrchestrationV2Subagent, type ThreadId } from "@compose/contracts";
+export { TEAM_ROLE_LABELS };
+
+export function teamManagerDirectory(tasks: readonly OrchestrationV2Subagent[]) {
+  const managers: { productManager?: ThreadId; sweManager?: ThreadId } = {};
+  for (const task of tasks) {
+    if (task.origin !== "app_owned" || !task.childThreadId) continue;
+    // Older delegations only stored the original assignment title.
+    const role =
+      task.teamRole ??
+      (task.title === TEAM_ROLE_LABELS.productManager
+        ? "productManager"
+        : task.title === TEAM_ROLE_LABELS.sweManager
+          ? "sweManager"
+          : undefined);
+    if (role === "productManager" || role === "sweManager") managers[role] ??= task.childThreadId;
+  }
+  return managers;
+}
+
+export function teamTaskPrompt(role: TeamRoleKey, task: string) {
+  const manager = role === "productManager" || role === "sweManager";
+  const department =
+    role === "productManager" ? TEAM_ROLE_LABELS.product : TEAM_ROLE_LABELS.engineering;
+  const peer = role === "productManager" ? "sweManager" : "productManager";
+  const instructions = manager
+    ? `Once both managers are in place, delegate only to "${department}" via delegate_task. Use orchestrator_capabilities to find teamManagers.${peer}. Coordinate directly with that manager via compose_thread_send using their threadId. If absent, check again when needed. Share decisions and blockers, avoid acknowledgment loops, and report outcomes to Chief of Staff.`
+    : "Complete your own work and report to your manager. Do not delegate.";
+  return `You are the ${TEAM_ROLE_LABELS[role]}. ${instructions} Do not use native subagents or launch separate threads.\n\n${task}`;
+}
 
 export type TeamRoleKey = keyof typeof TEAM_ROLE_LABELS;
 
@@ -114,7 +137,7 @@ export function classifyTeamRole(role: string | undefined): ClassifiedTeamRole {
 export type TeamDelegationEnforcementResult =
   | {
       readonly ok: true;
-      readonly resolvedRole: TeamRoleKey;
+      readonly resolvedRole: Exclude<TeamRoleKey, "chief">;
       readonly target: OrchestratorMcpTarget | undefined;
       readonly appliedAssignment: TeamModelAssignment | null;
     }
@@ -138,7 +161,7 @@ export function enforceTeamDelegation(input: {
 }): TeamDelegationEnforcementResult {
   const classified = classifyTeamRole(input.role);
 
-  let resolvedRole: TeamRoleKey;
+  let resolvedRole: Exclude<TeamRoleKey, "chief">;
   if (input.callerDepth === 0) {
     if (classified === "productManager" || classified === "sweManager") {
       resolvedRole = classified;
@@ -157,19 +180,23 @@ export function enforceTeamDelegation(input: {
         message: `Team hierarchy violation: Chief of Staff can only delegate directly to "${TEAM_ROLE_LABELS.productManager}" or "${TEAM_ROLE_LABELS.sweManager}". Received role "${input.role ?? "(empty)"}".`,
       };
     }
-  } else if (classified === "productManager" || classified === "product") {
-    resolvedRole = "product";
-  } else if (classified === "sweManager" || classified === "engineering") {
-    resolvedRole = "engineering";
   } else {
-    const parentHint = classifyTeamRole(input.callerRoleHint);
-    if (parentHint === "productManager" || parentHint === "product") {
-      resolvedRole = "product";
-    } else if (parentHint === "sweManager" || parentHint === "engineering") {
-      resolvedRole = "engineering";
-    } else {
-      resolvedRole = "engineering";
+    const manager = classifyTeamRole(input.callerRoleHint);
+    if (
+      input.callerDepth !== 1 ||
+      !(
+        (manager === "productManager" && classified === "product") ||
+        (manager === "sweManager" && classified === "engineering")
+      )
+    ) {
+      return {
+        ok: false,
+        code: "invalid_request",
+        message:
+          "Only the Product Manager may assign product workers and only the SWE Manager may assign engineering workers. Workers cannot delegate.",
+      };
     }
+    resolvedRole = classified;
   }
 
   const assignment = input.teamModels?.[resolvedRole] ?? input.teamModels?.chief;
@@ -209,6 +236,7 @@ export function enforceTeamDelegation(input: {
     appliedAssignment: assignment,
     target: {
       ...input.requestedTarget,
+      driverKind: provider.driver,
       providerInstanceId: assignment.instanceId as ProviderInstanceId,
       model: assignment.model,
     },

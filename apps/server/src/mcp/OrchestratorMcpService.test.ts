@@ -1,3 +1,4 @@
+import { TeamsStore } from "../teams/TeamsStore.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -494,6 +495,7 @@ const layerOrchestratorMcp = (
 };
 
 const layerIsolatedMcpEnvironment = (options: {
+  readonly teams?: TeamsStore["Service"];
   readonly name: string;
   readonly runtimePolicyOverride?: { readonly cwd?: string };
   readonly settings?: TestServerSettingsInput;
@@ -582,6 +584,7 @@ const layerIsolatedMcpEnvironment = (options: {
           }),
         );
   return OrchestratorMcpService.layer.pipe(
+    Layer.provide(options.teams ? Layer.succeed(TeamsStore, options.teams) : Layer.empty),
     Layer.provide(layerProviders),
     Layer.provide(layerAdapters),
     Layer.provide(layerThreads),
@@ -3139,6 +3142,121 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             }),
           ),
         );
+      }),
+  );
+
+  it.effect(
+    "routes Team workers and direct manager messages without creating sibling workers",
+    () =>
+      Effect.gen(function* () {
+        const driver = ProviderDriverKind.make("codex");
+        const cwd = yield* checkpointWorkspace("mcp-team");
+        const layerTest = layerIsolatedMcpEnvironment({
+          name: "mcp-team",
+          runtimePolicyOverride: { cwd },
+          adapters: [makeStubAdapter(codexInstanceId, driver)],
+          providers: [providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.4" })],
+          teams: {
+            getState: Effect.succeed({
+              projects: [],
+              models: { chief: { instanceId: codexInstanceId, model: "gpt-5.4" } },
+            }),
+            saveState: Effect.succeed,
+          },
+        });
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("parent:create"),
+            threadId: parentThreadId,
+            projectId: ProjectId.make("teamtest"),
+            group: { id: "team-teamtest", name: "Team" },
+            title: "MCP parent",
+            modelSelection: { instanceId: codexInstanceId, model: "gpt-5.4" },
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+          });
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("parent:start"),
+            threadId: parentThreadId,
+            messageId: MessageId.make("parent:message"),
+            text: "Create a thread.",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+          });
+
+          const caller = (threadId: ThreadId): McpInvocationScope => ({
+            ...scope,
+            requestNamespace: threadId,
+            thread: { ...scope.thread!, threadId },
+          });
+          const hire = (
+            threadId: ThreadId,
+            role: "Product Manager" | "SWE Manager" | "design" | "test",
+          ) =>
+            service.delegateTask(caller(threadId), {
+              role,
+              task: "Plan the release",
+              title: "Release",
+              mode: "async",
+            });
+          const pm = (yield* hire(parentThreadId, "Product Manager")).childThreadId!;
+          assert.include((yield* hire(pm, "design").pipe(Effect.flip)).message, "Both managers");
+          const em = (yield* hire(parentThreadId, "SWE Manager")).childThreadId!;
+          assert.deepEqual((yield* service.capabilities(caller(pm))).teamManagers, {
+            productManager: pm,
+            sweManager: em,
+          });
+          assert.equal(
+            (yield* hire(parentThreadId, "Product Manager").pipe(Effect.flip)).code,
+            "invalid_request",
+          );
+          assert.equal(
+            (yield* hire(parentThreadId, "design").pipe(Effect.flip)).code,
+            "invalid_request",
+          );
+          assert.equal((yield* hire(pm, "test").pipe(Effect.flip)).code, "invalid_request");
+          const designer = (yield* hire(pm, "design")).childThreadId!;
+          const tester = (yield* hire(em, "test")).childThreadId!;
+          assert.equal(
+            (yield* orchestrator.getThreadProjection(designer)).thread.lineage.parentThreadId,
+            pm,
+          );
+          assert.equal(
+            (yield* orchestrator.getThreadProjection(tester)).thread.lineage.parentThreadId,
+            em,
+          );
+          assert.equal((yield* hire(tester, "test").pipe(Effect.flip)).code, "invalid_request");
+          for (const [from, to] of [
+            [pm, em],
+            [em, pm],
+          ] as const) {
+            const sent = yield* service.sendToThread(caller(from), {
+              threadId: to,
+              message: "Confirm release criteria",
+              mode: "queue",
+            });
+            assert.equal(sent.threadId, to);
+            const recipient = yield* orchestrator.getThreadProjection(to);
+            assert.equal(
+              recipient.messages.find((m) => m.id === sent.messageId)?.senderThreadId,
+              from,
+            );
+          }
+          assert.equal(
+            (yield* orchestrator.getThreadProjection(parentThreadId)).subagents.length,
+            2,
+          );
+        }).pipe(Effect.provide(layerTest));
       }),
   );
 

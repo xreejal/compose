@@ -1,3 +1,6 @@
+import * as Schema from "effect/Schema";
+import { OrchestratorMcpDelegateTaskInput } from "@compose/contracts";
+import { teamTaskPrompt } from "./teamDelegation.ts";
 import { describe, expect, it } from "vite-plus/test";
 import type { ProviderInstanceId, ServerProvider } from "@compose/contracts";
 
@@ -71,6 +74,36 @@ describe("enforceTeamDelegation", () => {
       expect(design.code).toBe("invalid_request");
       expect(design.message).toContain("Product Manager");
     }
+  });
+
+  it.each([
+    ["Product Manager", "Product specialists", "product", "sweManager"],
+    ["SWE Manager", "Engineering & testing", "engineering", "productManager"],
+  ] as const)("decodes %s and enforces its worker assignment", (manager, worker, key, peer) => {
+    const decode = Schema.decodeUnknownSync(OrchestratorMcpDelegateTaskInput);
+    const models = { ...teamModels, product: teamModels.productManager };
+    const delegate = (role: string, callerDepth: number) =>
+      enforceTeamDelegation({
+        role: decode({ role, task: "Work" }).role,
+        callerDepth,
+        callerRoleHint: manager,
+        requestedTarget: undefined,
+        teamModels: models,
+        providers,
+      });
+    const lead = delegate(manager, 0);
+    expect(lead.ok).toBe(true);
+    if (!lead.ok) return;
+    expect(teamTaskPrompt(lead.resolvedRole, "Work")).toContain("teamManagers." + peer);
+    expect(delegate(worker, 1)).toMatchObject({
+      ok: true,
+      resolvedRole: key,
+      appliedAssignment: models[key],
+    });
+    expect(delegate(manager, 1).ok).toBe(false);
+    expect(delegate(worker, 2).ok).toBe(false);
+    expect(delegate(key === "product" ? "test" : "research", 1).ok).toBe(false);
+    expect(delegate("general", 1).ok).toBe(false);
   });
 
   it("enforces manager model assignments at depth 0", () => {

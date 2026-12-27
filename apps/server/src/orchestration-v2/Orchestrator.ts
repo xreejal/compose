@@ -1,3 +1,4 @@
+import { teamManagerDirectory } from "../teams/teamDelegation.ts";
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 
 import type {
@@ -11340,6 +11341,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
 
       const now = command.createdAt ?? (yield* DateTime.now);
+      // The parent dispatch lock serializes concurrent requests for the same manager.
+      if (command.teamRole === "productManager" || command.teamRole === "sweManager") {
+        const { subagents } = yield* projectionStore
+          .getThreadRecords(command.parentThreadId, ["subagents"])
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+            ),
+          );
+        const existing = teamManagerDirectory(subagents)[command.teamRole];
+        if (existing)
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Manager already exists. Use compose_thread_send with threadId ${existing}.`,
+          });
+      }
       const taskNodeId = idAllocator.derive.delegatedTaskNode({
         commandId: command.commandId,
       });
@@ -11376,6 +11395,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
       };
       const task: OrchestrationV2Subagent = {
+        ...(command.teamRole ? { teamRole: command.teamRole } : {}),
         id: taskNodeId,
         threadId: command.parentThreadId,
         runId: parentRun.id,

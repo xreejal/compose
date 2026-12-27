@@ -1275,6 +1275,64 @@ it.effect("settles only the stopped run's background work, once", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("serializes competing Team manager assignments and keeps both departments distinct", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const parentThreadId = ThreadId.make("thread:team-parent");
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-team-parent"),
+      threadId: parentThreadId,
+      projectId: ProjectId.make("project:team"),
+      title: "Parent",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-team-parent"),
+      threadId: parentThreadId,
+      messageId: MessageId.make("message:team-parent"),
+      text: "Delegate the research",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
+    const parentRun = (yield* projections.getThreadProjection(parentThreadId)).runs[0]!;
+    const hire = (id: string, teamRole: "productManager" | "sweManager") =>
+      orchestrator
+        .dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make(id),
+          parentThreadId,
+          parentRunId: parentRun.id,
+          parentNodeId: parentRun.rootNodeId!,
+          task: "Manage this department",
+          teamRole,
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "agent",
+          creationSource: "mcp",
+        })
+        .pipe(Effect.result);
+    const results = yield* Effect.all(
+      [hire("pm1", "productManager"), hire("pm2", "productManager"), hire("swe", "sweManager")],
+      { concurrency: "unbounded" },
+    );
+    assert.equal(results.filter(Result.isSuccess).length, 2);
+    const tasks = (yield* projections.getThreadRecords(parentThreadId, ["subagents"])).subagents;
+    assert.deepEqual(tasks.map((t) => t.teamRole).sort(), ["productManager", "sweManager"]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("wakes the parent once when its delegated task asks a question", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

@@ -715,11 +715,14 @@ export function buildChatSections(
   const nameOf = (id: string) => displayMemberById.get(id)?.name ?? memberById.get(id)?.name ?? id;
   const isProductMember = (m: Member) => {
     const meta = metaById.get(m.id);
+    const parent = m.parentId ? metaById.get(m.parentId) : undefined;
+    if (parent && !parent.isChiefOfStaff) return parent.productBranch === true;
     return meta?.departmentTag === "Product" || meta?.departmentTag === "Research";
   };
   const isManagerMember = (m: Member) => {
     const displayName = nameOf(m.id);
     return (
+      m.parentId === rootMember?.id &&
       !metaById.get(m.id)?.isChiefOfStaff &&
       !metaById.get(m.id)?.isMiniSubagent &&
       /\bmanager\b/i.test(displayName)
@@ -901,6 +904,14 @@ export function buildChatSections(
               isLive: isLiveStatus(mgr.status),
             }),
           ),
+        ]
+      : []),
+    ...(productManagers[0] && sweManagers[0]
+      ? [
+          makePairChannel(productManagers[0].id, sweManagers[0].id, {
+            slug: "manager-coordination",
+            isLive: isLiveStatus(productManagers[0].status) || isLiveStatus(sweManagers[0].status),
+          }),
         ]
       : []),
     {

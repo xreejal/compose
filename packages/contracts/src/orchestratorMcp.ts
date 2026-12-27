@@ -1,3 +1,4 @@
+import { TEAM_ROLE_LABELS } from "./teamRoles.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -161,6 +162,10 @@ export const OrchestratorMcpInteractionMode = Schema.Union([
 export type OrchestratorMcpInteractionMode = typeof OrchestratorMcpInteractionMode.Type;
 
 export const OrchestratorMcpTaskRole = Schema.Literals([
+  TEAM_ROLE_LABELS.productManager,
+  TEAM_ROLE_LABELS.sweManager,
+  TEAM_ROLE_LABELS.product,
+  TEAM_ROLE_LABELS.engineering,
   "implementation",
   "research",
   "review",
@@ -906,6 +911,12 @@ export type OrchestratorMcpEnvironmentLinksResult =
   typeof OrchestratorMcpEnvironmentLinksResult.Type;
 
 export const OrchestratorMcpCapabilitiesResult = Schema.Struct({
+  teamManagers: Schema.optional(
+    Schema.Struct({
+      productManager: Schema.optional(ThreadId),
+      sweManager: Schema.optional(ThreadId),
+    }),
+  ),
   parentThreadId: Schema.NullOr(ThreadId),
   inheritedProviderInstanceId: Schema.NullOr(ProviderInstanceId),
   inheritedModel: Schema.NullOr(Schema.String),

@@ -171,7 +171,13 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as TeamsStore from "../teams/TeamsStore.ts";
-import { enforceTeamDelegation, isTeamGroup } from "../teams/teamDelegation.ts";
+import {
+  enforceTeamDelegation,
+  isTeamGroup,
+  teamManagerDirectory,
+  teamTaskPrompt,
+  TEAM_ROLE_LABELS,
+} from "../teams/teamDelegation.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -1702,6 +1708,31 @@ const make = Effect.gen(function* () {
         interactionMode: parent.thread.interactionMode,
       },
     } as const;
+  });
+
+  const teamContext = Effect.fn("OrchestratorMcpService.teamContext")(function* (
+    thread: OrchestrationV2ThreadProjection["thread"],
+  ) {
+    if (teamsStoreOption._tag === "None") return;
+    const rootId = thread.lineage.rootThreadId;
+    const root =
+      thread.id === rootId
+        ? thread
+        : yield* threadManagement
+            .getThreadShell(rootId)
+            .pipe(Effect.mapError(threadManagementFailure));
+    if (!root || !isTeamGroup(root.group, root.projectId)) return;
+    const managers = teamManagerDirectory(
+      (yield* loadThreadRecords(rootId, ["subagents"])).subagents,
+    );
+    const callerDepth = thread.id === rootId ? 0 : thread.lineage.parentThreadId === rootId ? 1 : 2;
+    const callerRoleHint =
+      thread.id === managers.productManager
+        ? TEAM_ROLE_LABELS.productManager
+        : thread.id === managers.sweManager
+          ? TEAM_ROLE_LABELS.sweManager
+          : undefined;
+    return { managers, callerDepth, callerRoleHint, store: teamsStoreOption.value };
   });
 
   const loadThreadCaller = Effect.fn("OrchestratorMcpService.loadThreadCaller")(function* (
@@ -3256,10 +3287,14 @@ const make = Effect.gen(function* () {
         toScan.length > 0 ? yield* loadProviders : machineProviders,
         cwd,
       );
+      const team = parent && (yield* teamContext(parent.thread));
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
+        ...(team && (team.callerDepth === 0 || team.callerRoleHint)
+          ? { teamManagers: team.managers }
+          : {}),
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
@@ -3332,7 +3367,7 @@ const make = Effect.gen(function* () {
       };
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
-      const title = firstLineTitle(input.title);
+      let title = firstLineTitle(input.title);
       const environmentId =
         input.target === undefined
           ? undefined
@@ -3340,6 +3375,15 @@ const make = Effect.gen(function* () {
       if (input.target !== undefined && environmentId !== undefined) {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        if (
+          teamsStoreOption._tag === "Some" &&
+          (yield* teamContext((yield* loadCallerRecords(scope.thread.threadId, [])).thread))
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "Team delegates must stay in the same environment to preserve their reporting structure.",
+          );
+        }
         // The task's child runs as an ordinary thread there; this thread keeps the task.
         const { taskId } = yield* remoteDelegation.delegate(scope, {
           ...input,
@@ -3382,40 +3426,40 @@ const make = Effect.gen(function* () {
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       let enforcedTarget = input.target;
-      if (teamsStoreOption._tag === "Some" && !isRetryOfAcceptedDelegation) {
-        const rootThreadId = parent.thread.lineage.rootThreadId;
-        const rootShell =
-          rootThreadId === parent.thread.id
-            ? parent.thread
-            : yield* threadManagement
-                .getThreadShell(rootThreadId)
-                .pipe(Effect.orElseSucceed(() => null));
-        if (rootShell && isTeamGroup(rootShell.group, rootShell.projectId)) {
-          let callerDepth = 0;
-          let cursor: typeof parent.thread.lineage.parentThreadId =
-            parent.thread.lineage.parentThreadId;
-          const seen = new Set<string>([parent.thread.id]);
-          while (cursor !== null && !seen.has(cursor) && callerDepth < 8) {
-            seen.add(cursor);
-            callerDepth += 1;
-            const ancestor = yield* threadManagement
-              .getThreadShell(cursor)
-              .pipe(Effect.orElseSucceed(() => null));
-            cursor = ancestor?.lineage.parentThreadId ?? null;
-          }
-          const teamState = yield* teamsStoreOption.value.getState;
-          const enforcement = enforceTeamDelegation({
-            callerDepth,
-            callerRoleHint: parent.thread.title,
-            role: input.role,
-            requestedTarget: input.target,
-            teamModels: teamState.models,
-            providers,
-          });
-          if (!enforcement.ok) {
-            return yield* failure(enforcement.code, enforcement.message);
-          }
-          enforcedTarget = enforcement.target;
+      let teamRole: OrchestrationV2Subagent["teamRole"];
+      const team = isRetryOfAcceptedDelegation ? undefined : yield* teamContext(parent.thread);
+      if (team) {
+        if (
+          team.callerDepth === 1 &&
+          team.callerRoleHint &&
+          (!team.managers.productManager || !team.managers.sweManager)
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "Both managers must be in place before assigning workers. Check orchestrator_capabilities.teamManagers again after the Chief starts the other manager.",
+          );
+        }
+        const enforcement = enforceTeamDelegation({
+          callerDepth: team.callerDepth,
+          callerRoleHint: team.callerRoleHint,
+          role: input.role,
+          requestedTarget: input.target,
+          teamModels: (yield* team.store.getState).models,
+          providers,
+        });
+        if (!enforcement.ok) return yield* failure(enforcement.code, enforcement.message);
+        teamRole = enforcement.resolvedRole;
+        enforcedTarget = enforcement.target;
+        if (teamRole === "productManager" || teamRole === "sweManager") {
+          const existing = team.managers[teamRole];
+          if (existing)
+            return yield* failure(
+              "invalid_request",
+              `${TEAM_ROLE_LABELS[teamRole]} already exists. Use compose_thread_send with threadId ${existing}.`,
+            );
+          title = TEAM_ROLE_LABELS[teamRole];
+        } else if (!title || /manager|chief of staff/i.test(title)) {
+          title = teamRole === "product" ? "Product specialist" : "Software engineer";
         }
       }
       const target = yield* resolveTargetRechecking({
@@ -3534,7 +3578,8 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task: taskPrompt(input),
+              ...(teamRole ? { teamRole } : {}),
+              task: teamRole ? teamTaskPrompt(teamRole, input.task) : taskPrompt(input),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
               runtimeMode,

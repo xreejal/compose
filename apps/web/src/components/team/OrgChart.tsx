@@ -426,24 +426,24 @@ export function OrgChart({ members, entries, selected, onSelect, onOpenLog }: Or
       for (const m of rawLimitedMembers) {
         if (m.id === root.id) {
           nextMembers.push(m);
-          if (!productManager && productIds.size > 0) {
+          if (!productManager) {
             nextMembers.push({
               id: DEPT_PM_ID,
               parentId: root.id,
               name: "Product Manager",
               model: "",
-              status: "department",
+              status: productIds.size ? "department" : "unassigned",
               syntheticDepartment: "product",
             });
             groups.set(DEPT_PM_ID, productIds);
           }
-          if (!sweManager && sweIds.size > 0) {
+          if (!sweManager) {
             nextMembers.push({
               id: DEPT_SWE_ID,
               parentId: root.id,
               name: "SWE Manager",
               model: "",
-              status: "department",
+              status: sweIds.size ? "department" : "unassigned",
               syntheticDepartment: "swe",
             });
             groups.set(DEPT_SWE_ID, sweIds);

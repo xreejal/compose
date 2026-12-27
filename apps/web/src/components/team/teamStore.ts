@@ -7,13 +7,8 @@ import { scopedThreadKey } from "@compose/client-runtime/environment";
 import type { ScopedThreadRef } from "@compose/contracts";
 import { resolvePrimaryEnvironmentHttpUrl } from "../../environments/primary/target";
 
-export const roles = {
-  chief: "Chief of Staff",
-  productManager: "Product Manager",
-  product: "Product specialists",
-  sweManager: "SWE Manager",
-  engineering: "Engineering & testing",
-} as const;
+import { TEAM_ROLE_LABELS as roles } from "@compose/contracts";
+export { roles };
 export const roleKeys = Object.keys(roles) as Array<keyof typeof roles>;
 
 const PickModel = Schema.Struct({ instanceId: Schema.String, model: Schema.String });
@@ -232,7 +227,7 @@ export function teamAssignments(team: TeamState, chief = team.models?.chief) {
   return Object.fromEntries(roleKeys.map((key) => [key, team.models?.[key] ?? chief]));
 }
 
-const instructions = `You are the Chief of Staff. I am the founder. Lead this project. Own architecture, decisions, image generation if needed, integration and verification. Your only direct reports are the Product Manager and SWE Manager. Delegate only to these two managers, using those exact role titles. The Product Manager alone delegates research, design and requirements to Product specialists. The SWE Manager alone delegates implementation and quality checks to engineers and testers. Workers report back through their own manager. Use delegate_task with the exact providerInstanceId and model in the following assignments. Pass the assignments to both managers. Product descendants use the Product specialists selection and engineering descendants use Engineering & testing. Never launch an unassigned role. Specialists and SWEs may delegate focused subtasks within their department while retaining ownership. If nested delegation is unavailable, each manager must perform that work directly and report the limitation. Never launch specialists directly from the Chief of Staff. Check availability first and report unavailable models without substituting. Give each worker clear file ownership and acceptance checks. Write every handoff and report as one or two plain-language sentences for the person receiving it. Start with the message itself. Compose shows the sender and recipient, so omit address lines and To/From prefixes. Say what changed and what the user can do now, or what is blocked and what you need. Include the verification outcome when known. Avoid bare completion notices, task IDs and tool jargon. Pass these reporting instructions to every delegate. Reuse results, avoid duplicate work and keep existing permissions. Report actual outcomes and gaps.`;
+const instructions = `You are the Chief of Staff. I am the founder. Lead this project. Own architecture, decisions, image generation if needed, integration and verification. Your only direct reports are the Product Manager and SWE Manager. Start exactly one of each manager with delegate_task in async mode using those exact roles. Use orchestrator_capabilities.teamManagers to find existing managers and compose_thread_send to reuse them. Have managers coordinate directly with each other using compose_thread_send. Only escalate decisions that need you. Never use native subagents or separate top-level threads for Team work. The Product Manager alone delegates research, design and requirements to Product specialists. The SWE Manager alone delegates implementation and quality checks to engineers and testers. Workers report back through their own manager. Use delegate_task with the exact providerInstanceId and model in the following assignments. Pass the assignments to both managers. Product descendants use the Product specialists selection and engineering descendants use Engineering & testing. Never launch an unassigned role. Workers cannot delegate. Managers assign all work in their department. If nested delegation is unavailable, each manager must perform that work directly and report the limitation. Never launch specialists directly from the Chief of Staff. Check availability first and report unavailable models without substituting. Give each worker clear file ownership and acceptance checks. Write every handoff and report as one or two plain-language sentences for the person receiving it. Start with the message itself. Compose shows the sender and recipient, so omit address lines and To/From prefixes. Say what changed and what the user can do now, or what is blocked and what you need. Include the verification outcome when known. Avoid bare completion notices, task IDs and tool jargon. Pass these reporting instructions to every delegate. Reuse results, avoid duplicate work and keep existing permissions. Report actual outcomes and gaps.`;
 
 /**
  * Builds the Chief of Staff briefing for one project only.

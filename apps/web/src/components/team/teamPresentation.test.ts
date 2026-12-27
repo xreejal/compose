@@ -1,5 +1,10 @@
 import { expect, it } from "vite-plus/test";
-import { conversationEntries, summarizeEntryText } from "./teamPresentation";
+import {
+  buildCompanyNames,
+  buildChatSections,
+  conversationEntries,
+  summarizeEntryText,
+} from "./teamPresentation";
 
 it("combines the worker reply, report and completion notice only in overview", () => {
   const text = "The engineer finished server.mjs. The editor now exports MP4 files with audio.";
@@ -64,4 +69,36 @@ it("shows one addressed handoff, preserves context and keeps original messages i
   const founder = { ...message, from: "user" };
   const instruction = { ...message, text: "To deploy, run the tests." };
   expect(conversationEntries([founder, instruction])).toEqual([founder, instruction]);
+});
+
+it("keeps direct manager coordination separate from reports and assignments", () => {
+  const root = { id: "root", parentId: null, name: "Chief of Staff", status: "running", model: "" };
+  const members = [
+    root,
+    { ...root, id: "pm", parentId: "root", name: "Product Manager" },
+    { ...root, id: "em", parentId: "root", name: "SWE Manager" },
+  ];
+  const msg = {
+    id: "ask",
+    at: "2026-12-22T14:09:45Z",
+    kind: "message",
+    from: "pm",
+    to: "em",
+    text: "Can we ship?",
+  };
+  const entries = [
+    msg,
+    { ...msg, id: "reply", from: "em", to: "pm", text: "Yes." },
+    { ...msg, id: "report", to: "root" },
+  ];
+  const { metaById, displayMemberById } = buildCompanyNames(members, entries);
+  const rooms = buildChatSections(members, entries, metaById, displayMemberById, (key) => key);
+  const room = rooms
+    .find((s) => s.id === "hq")
+    ?.channels.find((c) => c.slug === "manager-coordination");
+  expect(room?.label).toBe("Product Manager ↔ SWE Manager");
+  expect(room?.count).toBe(2);
+  expect(entries.filter((entry) => room?.matches(entry, (key) => key))).toEqual(
+    entries.slice(0, 2),
+  );
 });

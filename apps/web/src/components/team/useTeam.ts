@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  TEAM_ROLE_LABELS,
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
@@ -66,6 +67,8 @@ function toIso(value: DateTime.Utc): string {
 }
 
 function resolveMemberName(record: TeamThreadRecord): string {
+  const role = record.subagent?.teamRole;
+  if (role === "productManager" || role === "sweManager") return TEAM_ROLE_LABELS[role];
   if (record.shell?.title) return record.shell.title;
   if (record.projection?.thread.title) {
     const title = record.projection.thread.title;
@@ -510,7 +513,11 @@ const teamAtomFamily = Atom.family((key: string) => {
               subagent.childThreadId !== null
                 ? latestSubagentByChild.get(subagent.childThreadId)
                 : undefined;
-            enqueueChild(targetRef, latest ?? subagent);
+            const currentTask = latest ?? subagent;
+            enqueueChild(
+              targetRef,
+              subagent.teamRole ? { ...currentTask, teamRole: subagent.teamRole } : currentTask,
+            );
           }
           for (const agent of subagent.workflow?.agents ?? []) {
             if (agent.childThreadId !== undefined) {
