@@ -39,6 +39,8 @@ it.effect(
           assert.include(text, "Do not turn ordinary factual questions into unnecessary quizzes");
           assert.include(text, "Do not edit the repository");
           assert.include(text, "one-task exception");
+          assert.include(text, "Debug with me");
+          assert.include(text, "Trace this");
         } else assert.equal(text, "What is a tool call?");
       }
     }),

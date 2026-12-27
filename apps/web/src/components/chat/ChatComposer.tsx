@@ -399,6 +399,7 @@ import { ComposerControlsBar } from "./ComposerControlsBar";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { parseLearningCommand, useLearningMode, setLearningMode } from "./learningMode";
+import { LearningComposerActions } from "./LearningComposerActions";
 import { useFreshSessionArmed } from "./freshSessionArms";
 
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
@@ -4990,17 +4991,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               composerProviderState.composerSurfaceClassName,
             )}
           >
-            {learning && (
-              <div className="flex items-center gap-2 px-4 pt-2 text-xs text-primary">
-                <span role="status">{gt`Learning mode`}</span>
-                <button
-                  type="button"
-                  className="rounded px-1 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset"
-                  aria-label={gt`Exit learning mode`}
-                  onClick={() => setLearningMode(scopedThreadKey(routeThreadRef), false)}
-                >{gt`Exit`}</button>
-              </div>
-            )}
+            <LearningComposerActions
+              active={learning}
+              canInsert={
+                canInsertComposerText && pendingUserInputs.length === 0 && !isComposerApprovalState
+              }
+              onInsert={(text) => {
+                const current = promptRef.current;
+                applyPromptReplacement(
+                  current.length,
+                  current.length,
+                  `${current && !current.endsWith("\n") ? "\n\n" : ""}${text}`,
+                );
+              }}
+              onExit={() => setLearningMode(scopedThreadKey(routeThreadRef), false)}
+            />
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button

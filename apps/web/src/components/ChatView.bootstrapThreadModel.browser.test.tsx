@@ -1,3 +1,6 @@
+import { scopeThreadRef } from "@compose/client-runtime/environment";
+import { ThreadId } from "@compose/contracts";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@compose/contracts/settings";
 import type * as Context from "effect/Context";
@@ -160,4 +163,34 @@ it("sends ordinary text without mentor context after exit", async () => {
   await vi.waitFor(() => expect(sent()?.text).toBe("Mention /learn here"));
   expect(sent()?.context?.learningMode).toBeUndefined();
   await expect.element(exit).not.toBeInTheDocument();
+});
+
+it("keeps the draft and its file editable when preparing guided requests", async () => {
+  await using _app = await openBootstrapThread(CODEX_PROVIDER);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await userEvent.click(editor);
+  await userEvent.keyboard("/learn{Enter}");
+  await userEvent.click(editor);
+  await userEvent.keyboard("Build failed");
+  const input = document.querySelector<HTMLInputElement>(
+    'form[data-chat-composer-form] input[type="file"]',
+  );
+  const files = new DataTransfer();
+  files.items.add(new File(["failure"], "build.log", { type: "text/plain" }));
+  input!.files = files.files;
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  const file = page.getByText("build.log").first();
+  await expect.element(file).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Debug with me" }));
+  await vi.waitFor(() => expect(editor.element().textContent).toContain("Help me debug"));
+  await userEvent.click(page.getByRole("button", { name: "Trace this" }));
+  await vi.waitFor(() =>
+    expect(editor.element().textContent).toContain("Trace this through the code"),
+  );
+  await vi.waitFor(() => expect(editor.element().textContent).toContain("Build failed"));
+  const target = scopeThreadRef(ENVIRONMENT_ID, ThreadId.make("thread-bootstrap"));
+  expect(useComposerDraftStore.getState().getComposerDraft(target)?.files).toHaveLength(1);
+  expect(dispatchedCommands().some((command) => command.type === "message.dispatch")).toBe(false);
+  await userEvent.click(page.getByRole("button", { name: "Exit learning mode" }));
 });
