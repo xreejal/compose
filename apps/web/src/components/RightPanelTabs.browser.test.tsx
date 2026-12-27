@@ -121,6 +121,14 @@ function releaseThumbButton(
 
 const STAYS_PUT = { focusMoved: false, routerMoved: false };
 
+it("lets Tauri drag the inline tab bar without making the panel content draggable", async () => {
+  await using screen = await render(panel(BROWSER_SURFACE));
+  const bar = screen.container.querySelector("[data-right-panel-tabbar]");
+  expect(bar?.getAttribute("data-tauri-drag-region")).toBe("deep");
+  const content = screen.getByTestId("surface-content").element();
+  expect(content.closest("[data-tauri-drag-region]")).toBeNull();
+});
+
 describe("right panel thumb buttons", () => {
   it("go back and forward in the active browser tab instead of the app router", async () => {
     const actions: string[] = [];

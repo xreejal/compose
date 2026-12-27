@@ -34,7 +34,20 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let _ = (&profile_dir, external_server);
 
+    // The bundled server uses a different loopback port on each launch.
+    let mut titlebar = tauri::ipc::CapabilityBuilder::new("compose-titlebar")
+        .window("main")
+        .permission("core:window:allow-start-dragging")
+        .permission("core:window:allow-internal-toggle-maximize");
+    if let tauri::WebviewUrl::External(url) = &context.config().app.windows[0].url {
+        titlebar = titlebar.remote(format!("{}/*", url.origin().ascii_serialization()));
+    }
+
     let app = tauri::Builder::default()
+        .setup(move |app| {
+            app.add_capability(titlebar)?;
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if matches!(
                 event,
