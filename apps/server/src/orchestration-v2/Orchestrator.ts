@@ -1,4 +1,5 @@
-import { teamManagerDirectory } from "../teams/teamDelegation.ts";
+import { TeamsStore } from "../teams/TeamsStore.ts";
+import { isTeamGroup, teamManagerDirectory } from "../teams/teamDelegation.ts";
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 
 import type {
@@ -1923,6 +1924,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
   const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
   const projectionStore = yield* ProjectionStoreV2;
+  const teamsStore = yield* Effect.serviceOption(TeamsStore);
   const effectOutbox = yield* EffectOutbox.EffectOutboxV2;
   const nextTurnItemOrdinal = (
     projection: Pick<OrchestrationV2ThreadProjection, "thread"> &
@@ -2029,6 +2031,37 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       );
+
+  const resolveTeamTurnModel = Effect.fn("Orchestrator.resolveTeamTurnModel")(function* (
+    thread: OrchestrationV2AppThread,
+    command: Pick<OrchestrationV2ServerCommand, "commandId" | "type">,
+  ) {
+    if (Option.isNone(teamsStore)) return;
+    const { rootThreadId, parentThreadId } = thread.lineage;
+    const root =
+      rootThreadId === thread.id
+        ? thread
+        : yield* projectionStore.getThreadShell(rootThreadId).pipe(mapDispatchError(command));
+    if (!root || !isTeamGroup(root.group, root.projectId)) return;
+
+    const { models } = yield* teamsStore.value.getState;
+    if (!models) return;
+    if (thread.id === rootThreadId) return models.chief;
+    if (!parentThreadId) return;
+
+    const { subagents } = yield* projectionStore
+      .getThreadRecords(parentThreadId, ["subagents"], { subagentChildThreadIds: [thread.id] })
+      .pipe(mapDispatchError(command));
+    const role = subagents.find(
+      (task) => task.origin === "app_owned" && task.teamRole !== undefined,
+    )?.teamRole;
+    if (role) return models[role] ?? models.chief;
+
+    // Older manager tasks stored the role in their title.
+    const managers = teamManagerDirectory(subagents);
+    if (managers.productManager === thread.id) return models.productManager ?? models.chief;
+    if (managers.sweManager === thread.id) return models.sweManager ?? models.chief;
+  });
 
   const mapDelegatedCompletionError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
@@ -2934,7 +2967,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const queuedMessage = projection.messages.find(
         (candidate) => candidate.id === storedQueuedRun.userMessageId,
       );
-      const modelSelection = queuedRunModelSelection(projection, storedQueuedRun);
+      const commandId = CommandId.make(`command:system:start-queued:${storedQueuedRun.id}`);
+      let modelSelection = queuedRunModelSelection(projection, storedQueuedRun);
+      if (queuedMessage && queuedMessage.idleCompaction === undefined) {
+        const teamPick = yield* resolveTeamTurnModel(projection.thread, {
+          commandId,
+          type: "message.dispatch",
+        });
+        if (
+          teamPick &&
+          (teamPick.instanceId !== modelSelection.instanceId ||
+            teamPick.model !== modelSelection.model)
+        ) {
+          modelSelection = {
+            instanceId: ProviderInstanceId.make(teamPick.instanceId),
+            model: teamPick.model,
+          };
+        }
+      }
       const queuedRun = {
         ...storedQueuedRun,
         modelSelection,
@@ -3023,7 +3073,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           turnItemRunIds: newerRunIds,
         })).turnItems.length > 0;
       const ordinal = startedAhead ? nextRunOrdinal(projection) : queuedRun.ordinal;
-      const commandId = CommandId.make(`command:system:start-queued:${queuedRun.id}`);
       const rootNodeId = queuedRun.rootNodeId;
       const attemptId = queuedRun.activeAttemptId;
       const providerThreadId = queuedRun.providerThreadId;
@@ -8717,6 +8766,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection = applyToProjection(projection, event);
     }
     let modelSelection = command.modelSelection ?? projection.thread.modelSelection;
+    const teamPick =
+      command.idleCompaction === undefined
+        ? yield* resolveTeamTurnModel(projection.thread, command)
+        : undefined;
+    const teamSelection = teamPick && {
+      instanceId: ProviderInstanceId.make(teamPick.instanceId),
+      model: teamPick.model,
+    };
     // Native goal commands must not steer an existing turn.
     const parsedGoalCommand = parseGoalCommand(command);
     const goalCommand =
@@ -8750,6 +8807,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 turn.status !== "running"))))
       ) {
         dispatchMode = { type: "start_immediately" };
+      }
+    }
+    if (
+      teamSelection &&
+      command.deliveryIntent === "auto" &&
+      (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
+    ) {
+      const { targetRunId } = dispatchMode;
+      const active = projection.runs.find((run) => run.id === targetRunId);
+      if (
+        active &&
+        (active.modelSelection.instanceId !== teamSelection.instanceId ||
+          active.modelSelection.model !== teamSelection.model)
+      ) {
+        dispatchMode = { type: "queue_after_active" };
       }
     }
     // Stop leaves the run reading as running until its provider stops. A plain
@@ -9241,7 +9313,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // Buffered provider wakes drain output their own provider already produced.
     const incomingMessage = { ...command, delegatedCompletion };
     // A message that names no model runs on the thread's pick when it starts, not a copy from now.
+    if (
+      teamSelection &&
+      startsOrQueuesRun &&
+      (modelSelection.instanceId !== teamSelection.instanceId ||
+        modelSelection.model !== teamSelection.model)
+    ) {
+      modelSelection = teamSelection;
+    }
     const followsThreadSelection =
+      teamSelection === undefined &&
       command.modelSelection === undefined &&
       (command.scheduledTaskId !== undefined ||
         (shouldQueue &&
@@ -9252,6 +9333,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // A steer whose run ended keeps the thread's selection, as it did before it queued.
       queueBehindRun !== steerFollowUpSource &&
       steerWhenReadyRunId === undefined &&
+      teamSelection === undefined &&
       command.modelSelection === undefined &&
       queuedRunStop === undefined &&
       !followsCurrentConversation(incomingMessage) &&

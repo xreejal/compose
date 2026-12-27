@@ -461,7 +461,7 @@ export default function CompanyChat({
               {sheetTab === "roles" && (
                 <div className="space-y-3">
                   <p className="text-xs text-muted-foreground">
-                    {gt`One team shared across projects. Unset roles inherit Chief of Staff.`}
+                    {gt`Model changes apply to new turns. Current turns keep their model. Unset roles inherit Chief of Staff.`}
                   </p>
                   {roleKeys.map((roleKey) => {
                     const selected = chosen(roleKey);
